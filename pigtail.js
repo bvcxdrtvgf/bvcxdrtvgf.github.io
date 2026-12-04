@@ -10,6 +10,7 @@
     let directoryRef = null;
     let directoryListener = null;
     let requestPending = false;
+    let cpuTimer = null;
 
     function database() {
         if (!window.firebase?.apps?.length) throw new Error('Firebaseを読み込めません。ページを再読み込みしてください。');
@@ -99,7 +100,10 @@
             setStatus(`参加者 ${order.length}/6人。ホストが開始を待っています。`);
         } else if (data.status === 'playing') {
             setStatus(`${players[data.game?.turnUid]?.name || 'プレイヤー'}の番です。`);
+            scheduleCpuTurn();
         } else if (data.status === 'finished') {
+            clearTimeout(cpuTimer);
+            cpuTimer = null;
             const winnerUids = data.game?.winnerUids || [];
             const names = winnerUids
                 .map(uid => players[uid]?.name).filter(Boolean).join('・');
@@ -108,6 +112,60 @@
             }
             setStatus(names ? `${names}の勝ち！` : '対戦が終了しました。');
         }
+    }
+
+    function advanceTurn(current, uid) {
+        if (!current || current.status !== 'playing' || current.game?.turnUid !== uid) return null;
+        const game = current.game;
+        const ring = [...(game.ring || [])];
+        if (!ring.length) return null;
+        const pile = [...(game.pile || [])];
+        const card = ring.shift();
+        const previous = pile[pile.length - 1];
+        pile.push(card);
+        const players = { ...(current.players || {}) };
+        if (previous && previous.suit === card.suit) {
+            players[uid] = {
+                ...players[uid],
+                captured: (players[uid]?.captured || 0) + pile.length
+            };
+            pile.length = 0;
+        }
+        const order = current.playerOrder || [];
+        let winnerUids = [];
+        const turnIndex = order.indexOf(uid);
+        const nextUid = order[(turnIndex + 1) % order.length];
+        if (!ring.length) {
+            const minimum = Math.min(...order.map(playerUid => players[playerUid]?.captured || 0));
+            winnerUids = order.filter(playerUid =>
+                (players[playerUid]?.captured || 0) === minimum);
+        }
+        return {
+            ...current,
+            status: ring.length ? 'playing' : 'finished',
+            players,
+            game: {
+                ring,
+                pile,
+                turnUid: ring.length ? nextUid : null,
+                winnerUids
+            }
+        };
+    }
+
+    function scheduleCpuTurn() {
+        if (!room?.isCpuGame || room.public?.status !== 'playing'
+            || room.public.game?.turnUid === room.uid || cpuTimer) return;
+        cpuTimer = setTimeout(() => {
+            cpuTimer = null;
+            if (!room?.isCpuGame || room.public?.status !== 'playing') return;
+            const cpuUid = room.public.game?.turnUid;
+            const next = advanceTurn(room.public, cpuUid);
+            if (next) {
+                room.public = next;
+                render(room.public);
+            }
+        }, 700);
     }
 
     function escapeHtml(value) {
@@ -175,6 +233,42 @@
         document.getElementById('pigtail-setup').hidden = false;
         document.getElementById('pigtail-game').hidden = true;
         startPigTailRoomDirectoryListener();
+    };
+
+    window.startPigTailCpuGame = function () {
+        try {
+            window.stopPigTailRoomDirectoryListener();
+            const playerName = name();
+            const cpuCount = Number(document.getElementById('pigtail-cpu-count').value);
+            if (!Number.isInteger(cpuCount) || cpuCount < 1 || cpuCount > 5) {
+                throw new Error('CPU人数は1〜5人から選んでください。');
+            }
+            const players = {
+                human: { name: playerName, captured: 0, connected: true }
+            };
+            const playerOrder = ['human'];
+            for (let index = 1; index <= cpuCount; index++) {
+                const uid = `cpu${index}`;
+                players[uid] = { name: `CPU ${index}`, captured: 0, connected: true };
+                playerOrder.push(uid);
+            }
+            room = {
+                id: `cpu-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                uid: 'human',
+                isHost: false,
+                isCpuGame: true,
+                public: {
+                    status: 'playing',
+                    players,
+                    playerOrder,
+                    game: { ring: makeDeck(), pile: [], turnUid: 'human', winnerUids: [] }
+                }
+            };
+            render(room.public);
+        } catch (error) {
+            console.error('豚の尻尾CPU戦を開始できませんでした。', error);
+            setStatus(error.message || 'CPU戦を開始できませんでした。');
+        }
     };
 
     async function startPigTailRoomDirectoryListener() {
@@ -320,57 +414,35 @@
 
     window.flipPigTailCard = async function () {
         if (!room || requestPending || room.public?.status !== 'playing') return;
+        if (room.isCpuGame) {
+            const next = advanceTurn(room.public, room.uid);
+            if (!next) return;
+            room.public = next;
+            render(room.public);
+            return;
+        }
         requestPending = true;
         try {
-            await room.publicRef.transaction(current => {
-                if (!current || current.status !== 'playing' || current.game?.turnUid !== room.uid) return;
-                const game = current.game || {};
-                const ring = [...(game.ring || [])];
-                if (!ring.length) return;
-                const pile = [...(game.pile || [])];
-                const card = ring.shift();
-                const previous = pile[pile.length - 1];
-                pile.push(card);
-                const players = { ...(current.players || {}) };
-                let winnerUids = [];
-                if (previous && previous.suit === card.suit) {
-                    players[room.uid] = {
-                        ...players[room.uid],
-                        captured: (players[room.uid]?.captured || 0) + pile.length
-                    };
-                    pile.length = 0;
-                }
-                const order = current.playerOrder || [];
-                let nextUid = game.turnUid;
-                if (ring.length) {
-                    const turnIndex = order.indexOf(game.turnUid);
-                    nextUid = order[(turnIndex + 1) % order.length];
-                } else {
-                    const minimum = Math.min(...order.map(uid => players[uid]?.captured || 0));
-                    winnerUids = order.filter(uid => (players[uid]?.captured || 0) === minimum);
-                }
-                return {
-                    ...current,
-                    status: ring.length ? 'playing' : 'finished',
-                    players,
-                    game: {
-                        ring,
-                        pile,
-                        turnUid: ring.length ? nextUid : null,
-                        winnerUids
-                    }
-                };
-            }, undefined, false);
+            await room.publicRef.transaction(current => advanceTurn(current, room.uid), undefined, false);
         } catch (error) {
             console.error('豚の尻尾カードめくりに失敗しました。', error);
             setStatus(error.message || 'カードをめくれませんでした。');
         } finally {
             requestPending = false;
+            if (room?.public) render(room.public);
         }
     };
 
     window.leavePigTailRoom = async function () {
         if (!room) return;
+        clearTimeout(cpuTimer);
+        cpuTimer = null;
+        if (room.isCpuGame) {
+            room = null;
+            document.getElementById('pigtail-game').hidden = true;
+            document.getElementById('pigtail-setup').hidden = false;
+            return;
+        }
         try {
             room.publicRef.off();
             if (room.directoryRef) await room.directoryRef.onDisconnect().cancel();
@@ -398,6 +470,7 @@
     };
 
     window.returnToPigTailStart = function () {
+        window.stopPigTailRoomDirectoryListener();
         if (room) {
             leavePigTailRoom().finally(() => window.returnToStartScreen?.());
         } else {
