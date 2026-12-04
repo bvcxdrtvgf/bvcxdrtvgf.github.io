@@ -48,8 +48,7 @@
         body.daifugo-mode #shop,
         body.daifugo-mode #game-container,
         body.daifugo-mode .online-match,
-        body.daifugo-mode .help-button,
-        body.daifugo-mode .youtube-player {
+        body.daifugo-mode .help-button {
             display: none;
         }
         body.pigtail-mode header,
@@ -57,8 +56,7 @@
         body.pigtail-mode #shop,
         body.pigtail-mode #game-container,
         body.pigtail-mode .online-match,
-        body.pigtail-mode .help-button,
-        body.pigtail-mode .youtube-player {
+        body.pigtail-mode .help-button {
             display: none;
         }
         .pigtail-screen {
@@ -1295,6 +1293,7 @@
     <p><strong>勝利数: <span id="pigtail-win-count">0</span></strong></p>
     <button type="button" onclick="returnToPigTailStart()">ゲーム選択に戻る</button>
     <button type="button" onclick="document.getElementById('pigtail-help-dialog').showModal()">ルール</button>
+    <button class="shop-toggle-button" type="button" onclick="openMusicMenu()">音楽</button>
     <section id="pigtail-setup" class="pigtail-setup" aria-label="ゲーム設定">
         <label for="pigtail-name">名前
             <input id="pigtail-name" type="text" maxlength="16" autocomplete="nickname" placeholder="プレイヤー名">
@@ -1348,6 +1347,7 @@
     <h1 id="daifugo-title">大富豪</h1>
     <p><strong>勝利数: <span id="daifugo-win-count">0</span></strong></p>
     <button class="game-audio-toggle" type="button" onclick="toggleSound()">効果音: ON</button>
+    <button class="shop-toggle-button" type="button" onclick="openMusicMenu()">音楽</button>
     <button id="daifugo-achievement-open" type="button" onclick="openDaifugoAchievements()">実績 0/10</button>
     <section class="poker-admin" aria-label="大富豪管理者設定">
         <button id="daifugo-admin-toggle" class="shop-toggle-button" type="button" onclick="toggleDaifugoAdminPanel()">管理者モード</button>
