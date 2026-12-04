@@ -210,6 +210,7 @@
             const user = await getUser();
             const playerName = name();
             const roomId = database().ref('pigtailRooms').push().key;
+            if (!roomId) throw new Error('部屋を作成できませんでした。');
             const roomRef = database().ref(`pigtailRooms/${roomId}`);
             const data = {
                 status: 'waiting',
@@ -224,11 +225,16 @@
                 current => current === null ? data : undefined, undefined, false);
             if (!result.committed) throw new Error('部屋を作成できませんでした。');
             const directory = database().ref(`pigtailRoomDirectory/${roomId}`);
-            await directory.set({
-                hostUid: user.uid, hostName: playerName, status: 'waiting',
-                createdAt: firebase.database.ServerValue.TIMESTAMP, playerCount: 1
-            });
-            await directory.onDisconnect().remove();
+            try {
+                await directory.set({
+                    hostUid: user.uid, hostName: playerName, status: 'waiting',
+                    createdAt: firebase.database.ServerValue.TIMESTAMP, playerCount: 1
+                });
+                await directory.onDisconnect().remove();
+            } catch (directoryError) {
+                await roomRef.remove().catch(() => {});
+                throw directoryError;
+            }
             attach({ id: roomId, roomRef, directoryRef: directory, uid: user.uid, isHost: true, name: playerName });
         } catch (error) {
             console.error('豚の尻尾部屋を作成できませんでした。', error);
