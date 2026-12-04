@@ -52,6 +52,85 @@
         body.daifugo-mode .youtube-player {
             display: none;
         }
+        body.pigtail-mode header,
+        body.pigtail-mode #admin-panel,
+        body.pigtail-mode #shop,
+        body.pigtail-mode #game-container,
+        body.pigtail-mode .online-match,
+        body.pigtail-mode .help-button,
+        body.pigtail-mode .youtube-player {
+            display: none;
+        }
+        .pigtail-screen {
+            position: relative;
+            z-index: 1;
+            max-width: 980px;
+            margin: 24px auto;
+            padding: 20px;
+            border: 2px solid rgba(255,255,255,0.7);
+            border-radius: 8px;
+            background: rgba(0,0,0,0.12);
+            text-align: center;
+        }
+        .pigtail-screen[hidden] { display: none; }
+        .pigtail-card {
+            width: 74px;
+            height: 104px;
+            margin: 6px;
+            display: inline-grid;
+            place-items: center;
+            border-radius: 8px;
+            border: 2px solid #222;
+            background: #fff;
+            color: #111;
+            font-size: 23px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+        }
+        .pigtail-card.red { color: #c62828; }
+        .pigtail-ring {
+            min-height: 116px;
+            display: grid;
+            place-items: center;
+        }
+        .pigtail-board {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 16px;
+            max-width: 760px;
+            margin: 12px auto;
+        }
+        .pigtail-info,
+        .pigtail-controls,
+        .pigtail-setup,
+        .pigtail-players {
+            display: grid;
+            gap: 10px;
+        }
+        .pigtail-setup {
+            grid-template-columns: repeat(2, minmax(140px, 1fr));
+            max-width: 620px;
+            margin: 16px auto;
+        }
+        .pigtail-players {
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        }
+        .pigtail-player {
+            padding: 10px;
+            border-radius: 8px;
+            background: rgba(0,0,0,0.16);
+        }
+        .pigtail-player.active {
+            outline: 3px solid #fff;
+            background: rgba(255,215,0,0.22);
+        }
+        .pigtail-setup input,
+        .pigtail-setup select { width: 100%; box-sizing: border-box; }
+        @media (max-width: 620px) {
+            .pigtail-board { grid-template-columns: 1fr; }
+            .pigtail-setup { grid-template-columns: 1fr; }
+        }
         body.poker-mode .youtube-player {
             position: fixed;
             right: 12px;
@@ -1203,9 +1282,63 @@
                 大富豪
                 <span>CPU戦 / 2〜4人オンライン対戦</span>
             </button>
+            <button class="game-option" type="button" onclick="startPigTail()">
+                豚の尻尾
+                <span>2〜6人・順番にカードをめくる対戦</span>
+            </button>
         </div>
     </div>
 </main>
+
+<main id="pigtail-screen" class="pigtail-screen" aria-labelledby="pigtail-title" hidden>
+    <h1 id="pigtail-title">豚の尻尾</h1>
+    <button type="button" onclick="returnToPigTailStart()">ゲーム選択に戻る</button>
+    <button type="button" onclick="document.getElementById('pigtail-help-dialog').showModal()">ルール</button>
+    <section id="pigtail-setup" class="pigtail-setup" aria-label="ゲーム設定">
+        <label for="pigtail-player-count">人数
+            <select id="pigtail-player-count">
+                <option value="2">2人</option>
+                <option value="3">3人</option>
+                <option value="4">4人</option>
+                <option value="5">5人</option>
+                <option value="6">6人</option>
+            </select>
+        </label>
+        <button type="button" onclick="startPigTailGame()">ゲーム開始</button>
+        <div id="pigtail-name-fields" style="grid-column: 1 / -1"></div>
+    </section>
+    <section id="pigtail-game" hidden aria-label="豚の尻尾の対戦">
+        <div id="pigtail-players" class="pigtail-players"></div>
+        <div class="pigtail-board">
+            <div class="pigtail-info">
+                <strong>輪のカード</strong>
+                <div class="pigtail-ring">
+                    <div id="pigtail-ring-count" class="pigtail-card">52枚</div>
+                </div>
+            </div>
+            <div class="pigtail-controls">
+                <p id="pigtail-status" aria-live="polite"></p>
+                <button id="pigtail-turn" type="button" onclick="flipPigTailCard()">カードをめくる</button>
+                <button type="button" onclick="resetPigTailGame()">もう一度</button>
+            </div>
+            <div class="pigtail-info">
+                <strong>中央の場札</strong>
+                <div id="pigtail-pile" class="pigtail-ring"></div>
+            </div>
+        </div>
+    </section>
+</main>
+
+<dialog id="pigtail-help-dialog">
+    <h2>豚の尻尾のルール</h2>
+    <ol>
+        <li>ジョーカーを抜いた52枚をシャッフルし、輪の形に並べます。</li>
+        <li>順番に中央の輪からカードを1枚めくって場に重ねます。</li>
+        <li>直前に出たカードと同じマークが出たら、場札をすべて引き取ります。</li>
+        <li>輪のカードがなくなった時点で、引き取った枚数が一番少ない人の勝ちです。</li>
+    </ol>
+    <form method="dialog"><button type="submit">閉じる</button></form>
+</dialog>
 
 <main id="daifugo-screen" class="daifugo-screen" aria-labelledby="daifugo-title" hidden>
     <button class="blackjack-help-button" type="button"
@@ -4276,8 +4409,10 @@
         localPokerRoom = null;
         document.getElementById('start-screen').hidden = true;
         document.getElementById('poker-screen').hidden = true;
+        document.getElementById('pigtail-screen').hidden = true;
         document.getElementById('blackjack-screen').hidden = false;
         document.body.classList.remove('poker-mode');
+        document.body.classList.remove('pigtail-mode');
         document.body.classList.add('blackjack-mode');
         setGameContentInert(false);
         document.getElementById('blackjack-solo-area').hidden = false;
@@ -5678,6 +5813,8 @@
         gameStarted = true;
         document.body.classList.remove('poker-mode');
         document.body.classList.remove('blackjack-mode');
+        document.body.classList.remove('pigtail-mode');
+        document.getElementById('pigtail-screen').hidden = true;
         document.getElementById('poker-screen').hidden = true;
         document.getElementById('blackjack-screen').hidden = true;
         document.getElementById('start-screen').hidden = true;
@@ -5691,8 +5828,10 @@
         localPokerRoom = null;
         document.getElementById('start-screen').hidden = true;
         document.getElementById('blackjack-screen').hidden = true;
+        document.getElementById('pigtail-screen').hidden = true;
         document.body.classList.add('poker-mode');
         document.body.classList.remove('blackjack-mode');
+        document.body.classList.remove('pigtail-mode');
         document.getElementById('poker-screen').hidden = false;
         document.getElementById('poker-online-lobby').hidden = false;
         document.getElementById('poker-cpu-controls').hidden = false;
@@ -5725,8 +5864,10 @@
         gameStarted = false;
         document.body.classList.remove('poker-mode');
         document.body.classList.remove('blackjack-mode');
+        document.body.classList.remove('pigtail-mode');
         document.getElementById('poker-screen').hidden = true;
         document.getElementById('blackjack-screen').hidden = true;
+        document.getElementById('pigtail-screen').hidden = true;
         document.getElementById('blackjack-online-panel').hidden = true;
         document.getElementById('start-screen').hidden = false;
         document.getElementById('poker-online-lobby').hidden = false;
@@ -7467,6 +7608,7 @@
     setGameContentInert(true);
 </script>
 <script src="daifugo.js"></script>
+<script src="pigtail.js"></script>
 
 </body>
 </html>

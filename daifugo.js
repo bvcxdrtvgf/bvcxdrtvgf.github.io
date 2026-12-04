@@ -703,6 +703,7 @@
         document.getElementById('start-screen').hidden = true;
         document.getElementById('poker-screen').hidden = true;
         document.getElementById('blackjack-screen').hidden = true;
+        document.getElementById('pigtail-screen').hidden = true;
         document.getElementById('daifugo-screen').hidden = false;
         window.setGameContentInert?.(false);
         element('player-name').value = localStorage.getItem('daifugo-player-name') || '';
@@ -711,7 +712,7 @@
 
     function startDaifugo() {
         beginScreen();
-        document.body.classList.remove('poker-mode', 'blackjack-mode');
+        document.body.classList.remove('poker-mode', 'blackjack-mode', 'pigtail-mode');
         document.body.classList.add('daifugo-mode');
         element('lobby').hidden = false;
         element('room').hidden = true;
