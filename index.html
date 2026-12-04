@@ -1284,7 +1284,7 @@
             </button>
             <button class="game-option" type="button" onclick="startPigTail()">
                 豚の尻尾
-                <span>2〜6人・順番にカードをめくる対戦</span>
+                <span>2〜6人・オンライン順番制対戦</span>
             </button>
         </div>
     </div>
@@ -1295,17 +1295,16 @@
     <button type="button" onclick="returnToPigTailStart()">ゲーム選択に戻る</button>
     <button type="button" onclick="document.getElementById('pigtail-help-dialog').showModal()">ルール</button>
     <section id="pigtail-setup" class="pigtail-setup" aria-label="ゲーム設定">
-        <label for="pigtail-player-count">人数
-            <select id="pigtail-player-count">
-                <option value="2">2人</option>
-                <option value="3">3人</option>
-                <option value="4">4人</option>
-                <option value="5">5人</option>
-                <option value="6">6人</option>
-            </select>
+        <label for="pigtail-name">名前
+            <input id="pigtail-name" type="text" maxlength="16" autocomplete="nickname" placeholder="プレイヤー名">
         </label>
-        <button type="button" onclick="startPigTailGame()">ゲーム開始</button>
-        <div id="pigtail-name-fields" style="grid-column: 1 / -1"></div>
+        <button id="pigtail-create-room" type="button" onclick="createPigTailRoom()">部屋を作る</button>
+        <section style="grid-column: 1 / -1">
+            <h3>参加できる部屋</h3>
+            <ul id="pigtail-room-list" aria-live="polite"><li>部屋一覧を読み込み中...</li></ul>
+            <button type="button" onclick="refreshPigTailRoomDirectory()">一覧を更新</button>
+        </section>
+        <p id="pigtail-lobby-status" aria-live="polite">部屋を作成するか、参加できる部屋を選んでください。</p>
     </section>
     <section id="pigtail-game" hidden aria-label="豚の尻尾の対戦">
         <div id="pigtail-players" class="pigtail-players"></div>
@@ -1319,7 +1318,8 @@
             <div class="pigtail-controls">
                 <p id="pigtail-status" aria-live="polite"></p>
                 <button id="pigtail-turn" type="button" onclick="flipPigTailCard()">カードをめくる</button>
-                <button type="button" onclick="resetPigTailGame()">もう一度</button>
+                <button id="pigtail-start" type="button" onclick="startPigTailOnlineGame()" hidden>対戦開始</button>
+                <button type="button" onclick="leavePigTailRoom()">部屋を退出</button>
             </div>
             <div class="pigtail-info">
                 <strong>中央の場札</strong>
@@ -2307,6 +2307,16 @@
             : characterImages[solitaireRank];
         return { ...character };
     }
+
+    window.getPigTailCharacterCard = rankStr => {
+        if (!characterMarksEnabled) return null;
+        const rankIndex = ranks.indexOf(rankStr);
+        if (rankIndex < 0) return null;
+        const character = characterCardSet === 2
+            ? characterCardTwoImages[rankIndex % characterCardTwoImages.length]
+            : characterImages[rankIndex];
+        return { ...character };
+    };
 
     window.getDaifugoCharacterCard = getDaifugoCharacterCard;
 
@@ -4410,6 +4420,7 @@
         document.getElementById('start-screen').hidden = true;
         document.getElementById('poker-screen').hidden = true;
         document.getElementById('pigtail-screen').hidden = true;
+        window.stopPigTailRoomDirectoryListener?.();
         document.getElementById('blackjack-screen').hidden = false;
         document.body.classList.remove('poker-mode');
         document.body.classList.remove('pigtail-mode');
@@ -5814,6 +5825,7 @@
         document.body.classList.remove('poker-mode');
         document.body.classList.remove('blackjack-mode');
         document.body.classList.remove('pigtail-mode');
+        window.stopPigTailRoomDirectoryListener?.();
         document.getElementById('pigtail-screen').hidden = true;
         document.getElementById('poker-screen').hidden = true;
         document.getElementById('blackjack-screen').hidden = true;
@@ -5829,9 +5841,11 @@
         document.getElementById('start-screen').hidden = true;
         document.getElementById('blackjack-screen').hidden = true;
         document.getElementById('pigtail-screen').hidden = true;
+        window.stopPigTailRoomDirectoryListener?.();
         document.body.classList.add('poker-mode');
         document.body.classList.remove('blackjack-mode');
         document.body.classList.remove('pigtail-mode');
+        window.stopPigTailRoomDirectoryListener?.();
         document.getElementById('poker-screen').hidden = false;
         document.getElementById('poker-online-lobby').hidden = false;
         document.getElementById('poker-cpu-controls').hidden = false;
@@ -5854,6 +5868,7 @@
     function returnToStartScreen() {
         if (onlinePokerRoom) leavePokerRoom();
         if (blackjackOnlineRoom) leaveBlackjackRoom();
+        if (window.leavePigTailRoom) leavePigTailRoom();
         if (blackjackAdminModeEnabled) disableBlackjackAdminMode();
         stopPokerRoomDirectoryListener();
         stopBlackjackRoomDirectoryListener();
