@@ -1292,6 +1292,7 @@
 
 <main id="pigtail-screen" class="pigtail-screen" aria-labelledby="pigtail-title" hidden>
     <h1 id="pigtail-title">豚の尻尾</h1>
+    <p><strong>勝利数: <span id="pigtail-win-count">0</span></strong></p>
     <button type="button" onclick="returnToPigTailStart()">ゲーム選択に戻る</button>
     <button type="button" onclick="document.getElementById('pigtail-help-dialog').showModal()">ルール</button>
     <section id="pigtail-setup" class="pigtail-setup" aria-label="ゲーム設定">
@@ -2756,7 +2757,8 @@
         const stored = JSON.parse(localStorage.getItem('shared-game-victory-counts-v1') || '{}');
         return {
             poker: Number.isSafeInteger(stored.poker) && stored.poker >= 0 ? stored.poker : 0,
-            daifugo: Number.isSafeInteger(stored.daifugo) && stored.daifugo >= 0 ? stored.daifugo : 0
+            daifugo: Number.isSafeInteger(stored.daifugo) && stored.daifugo >= 0 ? stored.daifugo : 0,
+            pigtail: Number.isSafeInteger(stored.pigtail) && stored.pigtail >= 0 ? stored.pigtail : 0
         };
     })();
 
@@ -2767,7 +2769,8 @@
         const counts = {
             poker: sharedGameVictoryCounts.poker,
             blackjack: blackjackWins,
-            daifugo: sharedGameVictoryCounts.daifugo
+            daifugo: sharedGameVictoryCounts.daifugo,
+            pigtail: sharedGameVictoryCounts.pigtail
         };
         Object.entries(counts).forEach(([game, wins]) => {
             const count = document.getElementById(`${game}-win-count`);
@@ -2775,12 +2778,12 @@
         });
         const summary = document.getElementById('all-game-victory-counts');
         if (summary) {
-            summary.textContent = `累計勝利数 — ソリティア: ${solitaireWinCount}（クリア ${solitaireClears}） / ポーカー: ${counts.poker} / ブラックジャック: ${counts.blackjack} / 大富豪: ${counts.daifugo}`;
+            summary.textContent = `累計勝利数 — ソリティア: ${solitaireWinCount}（クリア ${solitaireClears}） / ポーカー: ${counts.poker} / ブラックジャック: ${counts.blackjack} / 大富豪: ${counts.daifugo} / 豚の尻尾: ${counts.pigtail}`;
         }
     }
 
     function recordSharedGameVictory(game, resultId) {
-        if (!['poker', 'daifugo'].includes(game) || !resultId) return false;
+        if (!['poker', 'daifugo', 'pigtail'].includes(game) || !resultId) return false;
         const recordKey = `${game}:${resultId}`;
         const recorded = JSON.parse(localStorage.getItem('shared-game-victory-records-v1') || '[]');
         if (recorded.includes(recordKey)) return false;

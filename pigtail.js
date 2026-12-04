@@ -100,8 +100,12 @@
         } else if (data.status === 'playing') {
             setStatus(`${players[data.game?.turnUid]?.name || 'プレイヤー'}の番です。`);
         } else if (data.status === 'finished') {
-            const names = (data.game?.winnerUids || [])
+            const winnerUids = data.game?.winnerUids || [];
+            const names = winnerUids
                 .map(uid => players[uid]?.name).filter(Boolean).join('・');
+            if (winnerUids.includes(room.uid) && window.recordCardGameVictory) {
+                window.recordCardGameVictory('pigtail', room.id);
+            }
             setStatus(names ? `${names}の勝ち！` : '対戦が終了しました。');
         }
     }
@@ -167,6 +171,7 @@
         window.setGameContentInert?.(false);
         document.getElementById('pigtail-name').value =
             localStorage.getItem('pigtail-player-name') || '';
+        window.renderSharedVictoryCounts?.();
         document.getElementById('pigtail-setup').hidden = false;
         document.getElementById('pigtail-game').hidden = true;
         startPigTailRoomDirectoryListener();
