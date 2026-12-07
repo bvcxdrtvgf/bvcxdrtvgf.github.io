@@ -6,11 +6,24 @@
         { id: 'diamond', symbol: '♦', red: true }
     ];
     const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const achievements = [
+        { id: 'join', title: 'welcome!', description: '豚の尻尾に参加する' },
+        { id: 'win-1', title: '運がいいみたい', description: '初めて勝利する' },
+        { id: 'win-10', title: '強運', description: '10勝利する' },
+        { id: 'win-50', title: '豪運', description: '50勝利する' },
+        { id: 'win-100', title: '素晴らしい運', description: '100勝利する' },
+        { id: 'online-win-1', title: 'ネットの戦いへようこそ!', description: 'オンラインで1勝利する' },
+        { id: 'online-win-10', title: '誰かとの勝負', description: 'オンラインで10勝利する' },
+        { id: 'online-win-50', title: '神に好かれてる？', description: 'オンラインで50勝利する' },
+        { id: 'online-win-100', title: '運頼み', description: 'オンラインで100勝利する' },
+        { id: 'win-500', title: 'スーパー・メガ・ラック', description: '500勝利する' }
+    ];
     let room = null;
     let directoryRef = null;
     let directoryListener = null;
     let requestPending = false;
     let cpuTimer = null;
+    let adminModeEnabled = false;
 
     function database() {
         if (!window.firebase?.apps?.length) throw new Error('Firebaseを読み込めません。ページを再読み込みしてください。');
@@ -64,6 +77,166 @@
         if (game) game.textContent = message;
     }
 
+    function unlockedAchievements() {
+        return JSON.parse(localStorage.getItem('pigtail-achievements-v1') || '[]')
+            .filter(id => achievements.some(achievement => achievement.id === id));
+    }
+
+    function renderAchievements() {
+        const unlocked = unlockedAchievements();
+        document.getElementById('pigtail-achievement-open').textContent =
+            `実績 ${unlocked.length}/${achievements.length}`;
+        renderAchievementDisplayButtons();
+        const list = document.getElementById('pigtail-achievement-list');
+        list.replaceChildren();
+        achievements.forEach(achievement => {
+            const item = document.createElement('li');
+            item.textContent = `${achievement.title} — ${unlocked.includes(achievement.id) ? '獲得済み' : '未獲得'}：${achievement.description}`;
+            list.append(item);
+        });
+    }
+
+    function selectedAchievement() {
+        const id = localStorage.getItem('pigtail-selected-achievement-v1') || '';
+        return unlockedAchievements().includes(id) ? id : '';
+    }
+
+    function renderAchievementDisplayButtons() {
+        const container = document.getElementById('pigtail-achievement-display-buttons');
+        container.replaceChildren();
+        const unlocked = unlockedAchievements();
+        [{ id: '', title: '表示しない' }, ...achievements].forEach(achievement => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            const isUnlocked = !achievement.id || unlocked.includes(achievement.id);
+            button.textContent = achievement.id
+                ? `${isUnlocked ? '✓' : '🔒'} ${achievement.title}`
+                : achievement.title;
+            button.disabled = !isUnlocked;
+            button.setAttribute('aria-pressed', String(selectedAchievement() === achievement.id));
+            button.addEventListener('click', () => selectAchievement(achievement.id));
+            container.append(button);
+        });
+    }
+
+    function selectAchievement(id) {
+        if (id && !unlockedAchievements().includes(id)) return;
+        localStorage.setItem('pigtail-selected-achievement-v1', id);
+        renderAchievementDisplayButtons();
+        if (!room?.public?.players?.[room.uid]) return;
+        room.public.players[room.uid].achievement = id || null;
+        render(room.public);
+        if (room.isCpuGame) return;
+        room.publicRef.child(`players/${room.uid}/achievement`).set(id || null).catch(error => {
+            console.error('豚の尻尾の実績表示を同期できませんでした。', error);
+            setStatus(`実績表示の同期に失敗しました: ${error.message}`);
+        });
+    }
+
+    function awardAchievement(id) {
+        const unlocked = unlockedAchievements();
+        if (unlocked.includes(id)) return false;
+        const achievement = achievements.find(item => item.id === id);
+        if (!achievement) return false;
+        unlocked.push(id);
+        localStorage.setItem('pigtail-achievements-v1', JSON.stringify(unlocked));
+        renderAchievements();
+        document.getElementById('pigtail-achievement-notice').textContent =
+            `実績「${achievement.title}」を獲得しました。`;
+        return true;
+    }
+
+    function victoryCounts() {
+        const counts = JSON.parse(localStorage.getItem('shared-game-victory-counts-v1') || '{}');
+        return {
+            total: Number.isSafeInteger(counts.pigtail) && counts.pigtail >= 0 ? counts.pigtail : 0,
+            online: Number.isSafeInteger(counts.pigtailOnline) && counts.pigtailOnline >= 0
+                ? counts.pigtailOnline : 0
+        };
+    }
+
+    function adminElement(id) {
+        return document.getElementById(`pigtail-admin-${id}`);
+    }
+
+    function setAdminStatus(message) {
+        adminElement('status').textContent = message;
+    }
+
+    function toggleAdminPanel() {
+        if (adminModeEnabled) {
+            adminModeEnabled = false;
+            adminElement('settings').hidden = true;
+            adminElement('toggle').textContent = '管理者モード';
+            setAdminStatus('管理者モードを終了しました。');
+            return;
+        }
+        const login = adminElement('login');
+        login.hidden = !login.hidden;
+        if (!login.hidden) adminElement('code').focus();
+    }
+
+    function unlockAdminMode() {
+        const input = adminElement('code');
+        if (!window.verifyAdminAccessCode?.(input.value)) {
+            input.value = '';
+            input.setCustomValidity('管理コードが違います。');
+            input.reportValidity();
+            input.setCustomValidity('');
+            return;
+        }
+        input.value = '';
+        adminModeEnabled = true;
+        adminElement('login').hidden = true;
+        adminElement('settings').hidden = false;
+        adminElement('total-wins').value = String(victoryCounts().total);
+        adminElement('online-wins').value = String(victoryCounts().online);
+        adminElement('toggle').textContent = '管理者モード: ON';
+        setAdminStatus('管理者モードを有効にしました。');
+    }
+
+    function setAdminVictoryCount(kind) {
+        if (!adminModeEnabled) {
+            setAdminStatus('管理者認証後に操作してください。');
+            return;
+        }
+        const isOnline = kind === 'online';
+        const input = adminElement(isOnline ? 'online-wins' : 'total-wins');
+        const count = Number(input.value);
+        if (!input.value.trim() || !Number.isSafeInteger(count) || count < 0) {
+            setAdminStatus('勝利数は0以上の整数で入力してください。');
+            return;
+        }
+        try {
+            if (isOnline) {
+                window.setPigTailOnlineVictoryCount(count);
+            } else {
+                window.setSharedGameVictoryCount('pigtail', count);
+            }
+        } catch (error) {
+            setAdminStatus(error.message || '勝利数を変更できませんでした。');
+            return;
+        }
+        awardWinMilestones();
+        renderAchievements();
+        setAdminStatus(`${isOnline ? 'オンライン' : '累計'}勝利数を${count}に変更しました。`);
+    }
+
+    function awardWinMilestones() {
+        const counts = victoryCounts();
+        [[1, 'win'], [10, 'win'], [50, 'win'], [100, 'win'], [500, 'win']]
+            .filter(([target]) => counts.total >= target)
+            .forEach(([target]) => awardAchievement(`win-${target}`));
+        [1, 10, 50, 100]
+            .filter(target => counts.online >= target)
+            .forEach(target => awardAchievement(`online-win-${target}`));
+    }
+
+    function joinGame() {
+        awardAchievement('join');
+        awardWinMilestones();
+    }
+
     function render(data) {
         document.getElementById('pigtail-setup').hidden = Boolean(room);
         document.getElementById('pigtail-game').hidden = !room;
@@ -78,7 +251,18 @@
             if (!player) return;
             const element = document.createElement('div');
             element.className = `pigtail-player${data.game?.turnUid === uid && data.status === 'playing' ? ' active' : ''}`;
-            element.innerHTML = `<strong>${escapeHtml(player.name)}</strong><br>${player.captured || 0}枚`;
+            const playerName = document.createElement('strong');
+            playerName.textContent = player.name || 'プレイヤー';
+            const achievement = achievements.find(item => item.id === player.achievement);
+            if (achievement) {
+                const badge = document.createElement('span');
+                badge.className = 'poker-achievement-badge';
+                badge.textContent = achievement.title;
+                playerName.append(badge);
+            }
+            const captured = Number.isSafeInteger(player.captured) && player.captured >= 0
+                ? player.captured : 0;
+            element.append(playerName, document.createElement('br'), document.createTextNode(`${captured}枚`));
             container.append(element);
         });
 
@@ -126,7 +310,8 @@
             const names = winnerUids
                 .map(uid => players[uid]?.name).filter(Boolean).join('・');
             if (winnerUids.includes(room.uid) && window.recordCardGameVictory) {
-                window.recordCardGameVictory('pigtail', room.id);
+                const recorded = window.recordCardGameVictory('pigtail', room.id, !room.isCpuGame);
+                if (recorded) awardWinMilestones();
             }
             setStatus(names ? `${names}の勝ち！` : '対戦が終了しました。');
         }
@@ -193,14 +378,9 @@
         }, 700);
     }
 
-    function escapeHtml(value) {
-        const element = document.createElement('div');
-        element.textContent = value;
-        return element.innerHTML;
-    }
-
     function attach(roomData) {
         room = roomData;
+        joinGame();
         room.publicRef = room.roomRef.child('public');
         room.publicRef.on('value', snapshot => {
             room.public = snapshot.val();
@@ -255,6 +435,7 @@
         document.getElementById('pigtail-name').value =
             localStorage.getItem('pigtail-player-name') || '';
         window.renderSharedVictoryCounts?.();
+        renderAchievements();
         document.getElementById('pigtail-setup').hidden = false;
         document.getElementById('pigtail-game').hidden = true;
         startPigTailRoomDirectoryListener();
@@ -273,7 +454,7 @@
                 throw new Error('回収条件を選択してください。');
             }
             const players = {
-                human: { name: playerName, captured: 0, connected: true }
+                human: { name: playerName, captured: 0, connected: true, achievement: selectedAchievement() || null }
             };
             const playerOrder = ['human'];
             for (let index = 1; index <= cpuCount; index++) {
@@ -294,6 +475,7 @@
                     game: { ring: makeDeck(), pile: [], turnUid: 'human', winnerUids: [] }
                 }
             };
+            joinGame();
             render(room.public);
         } catch (error) {
             console.error('豚の尻尾CPU戦を開始できませんでした。', error);
@@ -351,7 +533,12 @@
                 hostUid: user.uid,
                 hostName: playerName,
                 createdAt: firebase.database.ServerValue.TIMESTAMP,
-                players: { [user.uid]: { name: playerName, captured: 0, connected: true } },
+                players: {
+                    [user.uid]: {
+                        name: playerName, captured: 0, connected: true,
+                        achievement: selectedAchievement() || null
+                    }
+                },
                 playerOrder: [user.uid],
                 game: { ring: [], pile: [], turnUid: null, winnerUids: [] }
             };
@@ -395,7 +582,10 @@
                 if (!latest || latest.status !== 'waiting') return;
                 const players = { ...(latest.players || {}) };
                 if (Object.keys(players).length >= 6) return;
-                players[user.uid] = { name: playerName, captured: 0, connected: true };
+                players[user.uid] = {
+                    name: playerName, captured: 0, connected: true,
+                    achievement: selectedAchievement() || null
+                };
                 return {
                     ...latest,
                     players,
@@ -512,6 +702,20 @@
             window.returnToStartScreen?.();
         }
     };
+
+    window.openPigTailAchievements = function () {
+        renderAchievements();
+        document.getElementById('pigtail-achievement-dialog').showModal();
+    };
+
+    window.renderPigTailAchievements = renderAchievements;
+    window.getPigTailAdminAchievements = () => achievements;
+    window.isPigTailAchievementUnlocked = id => unlockedAchievements().includes(id);
+    window.grantPigTailAdminAchievement = id => awardAchievement(id);
+    window.isPigTailAdminModeEnabled = () => adminModeEnabled;
+    window.togglePigTailAdminPanel = toggleAdminPanel;
+    window.unlockPigTailAdminMode = unlockAdminMode;
+    window.setPigTailAdminVictoryCount = setAdminVictoryCount;
 
     window.addEventListener('resize', () => {
         if (room?.public) render(room.public);

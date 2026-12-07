@@ -1352,9 +1352,31 @@
 <main id="pigtail-screen" class="pigtail-screen" aria-labelledby="pigtail-title" hidden>
     <h1 id="pigtail-title">豚の尻尾</h1>
     <p><strong>勝利数: <span id="pigtail-win-count">0</span></strong></p>
+    <p>オンライン勝利数: <span id="pigtail-online-win-count">0</span></p>
     <button type="button" onclick="returnToPigTailStart()">ゲーム選択に戻る</button>
     <button type="button" onclick="document.getElementById('pigtail-help-dialog').showModal()">ルール</button>
+    <button id="pigtail-achievement-open" type="button" onclick="openPigTailAchievements()">実績 0/10</button>
     <button class="shop-toggle-button" type="button" onclick="openMusicMenu()">音楽</button>
+    <p id="pigtail-achievement-notice" role="status" aria-live="polite"></p>
+    <section class="poker-admin" aria-label="豚の尻尾管理者設定">
+        <button id="pigtail-admin-toggle" class="shop-toggle-button" type="button"
+            onclick="togglePigTailAdminPanel()">管理者モード</button>
+        <div id="pigtail-admin-login" class="poker-lobby" hidden>
+            <label for="pigtail-admin-code">管理コード</label>
+            <input id="pigtail-admin-code" type="password" maxlength="32" autocomplete="off">
+            <button type="button" onclick="unlockPigTailAdminMode()">認証</button>
+        </div>
+        <div id="pigtail-admin-settings" class="poker-lobby" hidden>
+            <label for="pigtail-admin-total-wins">累計勝利数</label>
+            <input id="pigtail-admin-total-wins" type="number" min="0" step="1">
+            <button type="button" onclick="setPigTailAdminVictoryCount('total')">累計勝利数を変更</button>
+            <label for="pigtail-admin-online-wins">オンライン勝利数</label>
+            <input id="pigtail-admin-online-wins" type="number" min="0" step="1">
+            <button type="button" onclick="setPigTailAdminVictoryCount('online')">オンライン勝利数を変更</button>
+            <button type="button" onclick="openAdminAchievementDialog('pigtail')">実績を獲得</button>
+        </div>
+        <p id="pigtail-admin-status" role="status" aria-live="polite"></p>
+    </section>
     <section id="pigtail-setup" class="pigtail-setup" aria-label="ゲーム設定">
         <label for="pigtail-name">名前
             <input id="pigtail-name" type="text" maxlength="16" autocomplete="nickname" placeholder="プレイヤー名">
@@ -1403,6 +1425,15 @@
         </div>
     </section>
 </main>
+
+<dialog id="pigtail-achievement-dialog" class="achievement-dialog"
+    aria-labelledby="pigtail-achievement-title">
+    <h2 id="pigtail-achievement-title">豚の尻尾の実績</h2>
+    <h3>対戦中のプレイヤー名の横に表示する実績</h3>
+    <div id="pigtail-achievement-display-buttons" class="poker-achievement-buttons"></div>
+    <ul id="pigtail-achievement-list"></ul>
+    <form method="dialog"><button type="submit">閉じる</button></form>
+</dialog>
 
 <dialog id="pigtail-help-dialog">
     <h2>豚の尻尾のルール</h2>
@@ -2645,6 +2676,13 @@
             grant: id => window.grantDaifugoAdminAchievement?.(id) || false
         },
         {
+            id: 'pigtail',
+            title: '豚の尻尾',
+            achievements: () => window.getPigTailAdminAchievements?.() || [],
+            isUnlocked: id => window.isPigTailAchievementUnlocked?.(id) || false,
+            grant: id => window.grantPigTailAdminAchievement?.(id) || false
+        },
+        {
             id: 'shared',
             title: '全ゲーム共通の隠し実績',
             achievements: () => sharedHiddenAchievementDefinitions,
@@ -2656,7 +2694,8 @@
 
     function isAnyAdminModeEnabled() {
         return adminModeEnabled || pokerAdminModeEnabled || blackjackAdminModeEnabled
-            || Boolean(window.isDaifugoAdminModeEnabled?.());
+            || Boolean(window.isDaifugoAdminModeEnabled?.())
+            || Boolean(window.isPigTailAdminModeEnabled?.());
     }
 
     function renderAdminAchievementOptions() {
@@ -2833,7 +2872,9 @@
         return {
             poker: Number.isSafeInteger(stored.poker) && stored.poker >= 0 ? stored.poker : 0,
             daifugo: Number.isSafeInteger(stored.daifugo) && stored.daifugo >= 0 ? stored.daifugo : 0,
-            pigtail: Number.isSafeInteger(stored.pigtail) && stored.pigtail >= 0 ? stored.pigtail : 0
+            pigtail: Number.isSafeInteger(stored.pigtail) && stored.pigtail >= 0 ? stored.pigtail : 0,
+            pigtailOnline: Number.isSafeInteger(stored.pigtailOnline) && stored.pigtailOnline >= 0
+                ? stored.pigtailOnline : 0
         };
     })();
 
@@ -2851,18 +2892,21 @@
             const count = document.getElementById(`${game}-win-count`);
             if (count) count.textContent = String(wins);
         });
+        const pigTailOnlineCount = document.getElementById('pigtail-online-win-count');
+        if (pigTailOnlineCount) pigTailOnlineCount.textContent = String(sharedGameVictoryCounts.pigtailOnline);
         const summary = document.getElementById('all-game-victory-counts');
         if (summary) {
             summary.textContent = `累計勝利数 — ソリティア: ${solitaireWinCount}（クリア ${solitaireClears}） / ポーカー: ${counts.poker} / ブラックジャック: ${counts.blackjack} / 大富豪: ${counts.daifugo} / 豚の尻尾: ${counts.pigtail}`;
         }
     }
 
-    function recordSharedGameVictory(game, resultId) {
+    function recordSharedGameVictory(game, resultId, isOnline = false) {
         if (!['poker', 'daifugo', 'pigtail'].includes(game) || !resultId) return false;
         const recordKey = `${game}:${resultId}`;
         const recorded = JSON.parse(localStorage.getItem('shared-game-victory-records-v1') || '[]');
         if (recorded.includes(recordKey)) return false;
         sharedGameVictoryCounts[game]++;
+        if (game === 'pigtail' && isOnline) sharedGameVictoryCounts.pigtailOnline++;
         localStorage.setItem('shared-game-victory-counts-v1', JSON.stringify(sharedGameVictoryCounts));
         localStorage.setItem('shared-game-victory-records-v1',
             JSON.stringify([...recorded.slice(-499), recordKey]));
@@ -2877,6 +2921,14 @@
             throw new Error('勝利数は0以上の整数で指定してください。');
         }
         sharedGameVictoryCounts[game] = count;
+        localStorage.setItem('shared-game-victory-counts-v1', JSON.stringify(sharedGameVictoryCounts));
+        renderSharedVictoryCounts();
+    };
+    window.setPigTailOnlineVictoryCount = count => {
+        if (!Number.isSafeInteger(count) || count < 0) {
+            throw new Error('勝利数は0以上の整数で指定してください。');
+        }
+        sharedGameVictoryCounts.pigtailOnline = count;
         localStorage.setItem('shared-game-victory-counts-v1', JSON.stringify(sharedGameVictoryCounts));
         renderSharedVictoryCounts();
     };
