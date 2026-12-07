@@ -82,13 +82,30 @@
             container.append(element);
         });
 
-        const ringLength = data.game?.ring?.length || 0;
-        document.getElementById('pigtail-ring-count').textContent = ringLength ? `${ringLength}枚` : 'なし';
+        const ringCards = data.game?.ring || [];
+        const ringLength = ringCards.length;
+        const ringContainer = document.getElementById('pigtail-ring-cards');
+        const table = document.getElementById('pigtail-table');
+        ringContainer.replaceChildren();
+        const radius = table.clientWidth * 0.39;
+        ringCards.forEach((card, index) => {
+            const angle = (2 * Math.PI * index / ringLength) - Math.PI / 2;
+            const back = window.createCardDOM({ faceUp: false });
+            back.classList.add('pigtail-ring-card');
+            back.setAttribute('aria-hidden', 'true');
+            back.style.left = `${table.clientWidth / 2 + Math.cos(angle) * radius}px`;
+            back.style.top = `${table.clientHeight / 2 + Math.sin(angle) * radius}px`;
+            back.style.transform = `translate(-50%, -50%) rotate(${angle * 180 / Math.PI + 90}deg)`;
+            ringContainer.append(back);
+        });
+        document.getElementById('pigtail-ring-count').textContent = `残り${ringLength}枚`;
         const pile = document.getElementById('pigtail-pile');
         pile.replaceChildren();
         const top = data.game?.pile?.length ? data.game.pile[data.game.pile.length - 1] : null;
         if (top) pile.append(createCard(top));
         else pile.textContent = '場札なし';
+        document.getElementById('pigtail-rule-display').textContent =
+            `回収条件: ${data.captureRule === 'rank' ? '同じ数字' : '同じマーク'}`;
 
         const turn = document.getElementById('pigtail-turn');
         turn.disabled = data.status !== 'playing' || data.game?.turnUid !== room.uid || requestPending;
@@ -99,7 +116,8 @@
         if (data.status === 'waiting') {
             setStatus(`参加者 ${order.length}/6人。ホストが開始を待っています。`);
         } else if (data.status === 'playing') {
-            setStatus(`${players[data.game?.turnUid]?.name || 'プレイヤー'}の番です。`);
+            setStatus(data.game?.lastAction
+                || `${players[data.game?.turnUid]?.name || 'プレイヤー'}の番です。`);
             scheduleCpuTurn();
         } else if (data.status === 'finished') {
             clearTimeout(cpuTimer);
@@ -124,11 +142,17 @@
         const previous = pile[pile.length - 1];
         pile.push(card);
         const players = { ...(current.players || {}) };
-        if (previous && previous.suit === card.suit) {
+        const captureRule = current.captureRule === 'rank' ? 'rank' : 'suit';
+        const isCapture = previous && (captureRule === 'rank'
+            ? previous.rank === card.rank
+            : previous.suit === card.suit);
+        let lastAction = `${players[uid]?.name || 'プレイヤー'}が${card.rank}${card.symbol}をめくりました。`;
+        if (isCapture) {
             players[uid] = {
                 ...players[uid],
                 captured: (players[uid]?.captured || 0) + pile.length
             };
+            lastAction = `${players[uid].name}が${captureRule === 'rank' ? '同じ数字' : '同じマーク'}で場札${pile.length}枚を回収しました。`;
             pile.length = 0;
         }
         const order = current.playerOrder || [];
@@ -148,7 +172,8 @@
                 ring,
                 pile,
                 turnUid: ring.length ? nextUid : null,
-                winnerUids
+                winnerUids,
+                lastAction
             }
         };
     }
@@ -240,8 +265,12 @@
             window.stopPigTailRoomDirectoryListener();
             const playerName = name();
             const cpuCount = Number(document.getElementById('pigtail-cpu-count').value);
+            const captureRule = document.getElementById('pigtail-capture-rule').value;
             if (!Number.isInteger(cpuCount) || cpuCount < 1 || cpuCount > 5) {
                 throw new Error('CPU人数は1〜5人から選んでください。');
+            }
+            if (!['suit', 'rank'].includes(captureRule)) {
+                throw new Error('回収条件を選択してください。');
             }
             const players = {
                 human: { name: playerName, captured: 0, connected: true }
@@ -259,6 +288,7 @@
                 isCpuGame: true,
                 public: {
                     status: 'playing',
+                    captureRule,
                     players,
                     playerOrder,
                     game: { ring: makeDeck(), pile: [], turnUid: 'human', winnerUids: [] }
@@ -310,9 +340,14 @@
             const playerName = name();
             const roomId = database().ref('pigtailRooms').push().key;
             if (!roomId) throw new Error('部屋を作成できませんでした。');
+            const captureRule = document.getElementById('pigtail-capture-rule').value;
+            if (!['suit', 'rank'].includes(captureRule)) {
+                throw new Error('回収条件を選択してください。');
+            }
             const roomRef = database().ref(`pigtailRooms/${roomId}`);
             const data = {
                 status: 'waiting',
+                captureRule,
                 hostUid: user.uid,
                 hostName: playerName,
                 createdAt: firebase.database.ServerValue.TIMESTAMP,
@@ -477,4 +512,8 @@
             window.returnToStartScreen?.();
         }
     };
+
+    window.addEventListener('resize', () => {
+        if (room?.public) render(room.public);
+    });
 })();
