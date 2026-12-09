@@ -4937,7 +4937,12 @@
 
     function setGameContentInert(inert) {
         [...document.body.children].forEach(element => {
-            if (!['start-screen', 'shared-hidden-achievement-button', 'shared-hidden-achievement-dialog']
+            if (![
+                'start-screen',
+                'shared-hidden-achievement-button',
+                'shared-hidden-achievement-dialog',
+                'player-avatar-dialog'
+            ]
                 .includes(element.id) && element.tagName !== 'SCRIPT') {
                 element.inert = inert;
             }
