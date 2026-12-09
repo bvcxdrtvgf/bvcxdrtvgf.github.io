@@ -644,7 +644,12 @@
             z-index: 1001;
             width: 58px;
             height: 72px;
-            pointer-events: none;
+            padding: 0;
+            cursor: pointer;
+        }
+        .player-avatar-current:focus-visible {
+            outline: 3px solid #ffe082;
+            outline-offset: 3px;
         }
         #start-screen:not([hidden]) ~ #player-avatar-current {
             display: none;
@@ -1719,10 +1724,11 @@
 
 <button id="shared-hidden-achievement-button" class="shared-hidden-achievement-button" type="button"
     onclick="openSharedHiddenAchievements()" aria-label="隠し実績">？？？</button>
-<div id="player-avatar-current" class="player-avatar-current" aria-label="選択中のプレイヤー画像" hidden>
+<button id="player-avatar-current" class="player-avatar-current" type="button"
+    onclick="openPlayerAvatarSelector()" aria-label="表示アイコンを変更" title="表示アイコンを変更" hidden>
     <span id="player-avatar-current-fallback"></span>
     <img id="player-avatar-current-image" alt="" hidden>
-</div>
+</button>
 <dialog id="player-avatar-dialog" class="player-avatar-dialog" aria-labelledby="player-avatar-title">
     <div class="player-avatar-dialog-header">
         <h2 id="player-avatar-title">表示する画像を選択</h2>
@@ -2497,7 +2503,6 @@
     }
 
     function selectOnlinePlayerAvatar(path) {
-        if (document.getElementById('start-screen').hidden) return;
         if (path && !availableOnlinePlayerAvatars().some(avatar => avatar.src === path)) return;
         if (path) localStorage.setItem('online-player-avatar-v1', path);
         else localStorage.removeItem('online-player-avatar-v1');
@@ -2511,7 +2516,6 @@
     };
 
     window.openPlayerAvatarSelector = function () {
-        if (document.getElementById('start-screen').hidden) return;
         renderPlayerAvatarSelector();
         const dialog = document.getElementById('player-avatar-dialog');
         if (!dialog.open) dialog.showModal();
