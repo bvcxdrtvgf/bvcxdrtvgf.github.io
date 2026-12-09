@@ -19,7 +19,8 @@
             inset: 0;
             z-index: 1000;
             display: grid;
-            place-items: center;
+            justify-items: center;
+            align-items: start;
             padding: 24px;
             overflow-y: auto;
             background: #288808;
@@ -183,6 +184,7 @@
         }
         .start-menu {
             width: min(680px, 100%);
+            margin-block: auto;
             text-align: center;
         }
         .start-menu h1 {
@@ -655,25 +657,60 @@
         .player-avatar-option img {
             width: 100%;
             height: 100%;
-            object-fit: contain;
+            object-fit: cover;
         }
         .player-avatar-dialog {
-            width: min(560px, calc(100% - 32px));
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            width: min(560px, calc(100vw - 24px));
             max-height: min(80vh, 640px);
+            max-height: min(80dvh, 640px);
+            overflow: hidden;
             padding: 18px;
             border: 1px solid rgba(255,255,255,0.7);
             border-radius: 10px;
             background: #17620b;
             color: white;
         }
+        .player-avatar-dialog-header {
+            display: flex;
+            flex: 0 0 auto;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .player-avatar-dialog-header h2 {
+            margin: 0;
+        }
+        .player-avatar-dialog > form {
+            display: flex;
+            flex: 0 0 auto;
+            justify-content: flex-end;
+        }
+        .player-avatar-dialog-close {
+            flex: 0 0 auto;
+            width: 40px;
+            min-height: 40px;
+            padding: 0;
+            font-size: 24px;
+            line-height: 1;
+        }
         .player-avatar-dialog::backdrop {
             background: rgba(0,0,0,0.65);
         }
         .player-avatar-options {
             display: grid;
+            flex: 1 1 auto;
+            min-height: 0;
             grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            align-content: start;
             gap: 10px;
-            margin: 14px 0;
+            margin: 14px -4px;
+            padding: 0 4px;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
         }
         .player-avatar-option {
             display: grid;
@@ -689,8 +726,13 @@
             width: 72px;
             height: 90px;
             border-radius: 5px;
-            object-fit: contain;
+            object-fit: cover;
             background: rgba(0,0,0,0.18);
+        }
+        .player-avatar-placeholder-icon {
+            width: 68%;
+            height: 68%;
+            fill: currentColor;
         }
         .player-avatar-option-placeholder {
             display: grid;
@@ -1172,7 +1214,7 @@
             inset: 0;
             width: 100%;
             height: 100%;
-            object-fit: contain;
+            object-fit: cover;
         }
         .online-player-display-name {
             min-width: 0;
@@ -1675,11 +1717,16 @@
 <button id="shared-hidden-achievement-button" class="shared-hidden-achievement-button" type="button"
     onclick="openSharedHiddenAchievements()" aria-label="隠し実績">？？？</button>
 <div id="player-avatar-current" class="player-avatar-current" aria-label="選択中のプレイヤー画像" hidden>
-    <span id="player-avatar-current-fallback">画像</span>
+    <span id="player-avatar-current-fallback"></span>
     <img id="player-avatar-current-image" alt="" hidden>
 </div>
 <dialog id="player-avatar-dialog" class="player-avatar-dialog" aria-labelledby="player-avatar-title">
-    <h2 id="player-avatar-title">表示する画像を選択</h2>
+    <div class="player-avatar-dialog-header">
+        <h2 id="player-avatar-title">表示する画像を選択</h2>
+        <form method="dialog">
+            <button class="player-avatar-dialog-close" type="submit" aria-label="閉じる" title="閉じる">×</button>
+        </form>
+    </div>
     <p id="player-avatar-empty">表示するアイコンを選んでください。</p>
     <div id="player-avatar-options" class="player-avatar-options"></div>
     <form method="dialog"><button type="submit">閉じる</button></form>
@@ -2356,10 +2403,26 @@
         return availableOnlinePlayerAvatars().some(avatar => avatar.src === path) ? path : '';
     }
 
-    function renderAvatarPreview(container, avatar, placeholder) {
+    function appendPlayerAvatarPlaceholder(container) {
+        const svgNamespace = 'http://www.w3.org/2000/svg';
+        const icon = document.createElementNS(svgNamespace, 'svg');
+        icon.setAttribute('class', 'player-avatar-placeholder-icon');
+        icon.setAttribute('viewBox', '0 0 24 24');
+        icon.setAttribute('aria-hidden', 'true');
+        const head = document.createElementNS(svgNamespace, 'circle');
+        head.setAttribute('cx', '12');
+        head.setAttribute('cy', '8');
+        head.setAttribute('r', '4');
+        const body = document.createElementNS(svgNamespace, 'path');
+        body.setAttribute('d', 'M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8H4z');
+        icon.append(head, body);
+        container.append(icon);
+    }
+
+    function renderAvatarPreview(container, avatar) {
         container.replaceChildren();
         if (!avatar) {
-            container.textContent = placeholder;
+            appendPlayerAvatarPlaceholder(container);
             return;
         }
         const image = document.createElement('img');
@@ -2378,14 +2441,14 @@
         const selectedAvatar = avatarOptions.find(avatar => avatar.src === selectedPath);
         renderAvatarPreview(
             document.getElementById('player-avatar-select-preview'),
-            selectedAvatar,
-            '画像'
+            selectedAvatar
         );
         const currentAvatar = document.getElementById('player-avatar-current');
         const currentImage = document.getElementById('player-avatar-current-image');
         const currentFallback = document.getElementById('player-avatar-current-fallback');
         currentFallback.hidden = Boolean(selectedAvatar);
-        currentFallback.textContent = '画像';
+        currentFallback.replaceChildren();
+        appendPlayerAvatarPlaceholder(currentFallback);
         currentImage.hidden = !selectedAvatar;
         if (selectedAvatar) {
             currentImage.src = selectedAvatar.src;
