@@ -2370,7 +2370,7 @@
     ];
     const onlinePlayerAvatarOptions = onlinePlayerAvatarFiles.map(fileName => ({
         name: fileName.replace(/\.png$/i, '').normalize('NFC'),
-        src: `img/アイコン/${fileName.normalize('NFD')}`
+        src: `img/アイコン/${fileName.normalize('NFC')}`
     }));
     const completionRewardAvatars = [
         {
