@@ -425,6 +425,7 @@
     }
 
     window.startPigTail = function () {
+        window.closePlayerAvatarSelector?.();
         document.getElementById('start-screen').hidden = true;
         document.getElementById('pigtail-screen').hidden = false;
         document.body.classList.add('pigtail-mode');

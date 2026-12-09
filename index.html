@@ -673,6 +673,9 @@
             background: #17620b;
             color: white;
         }
+        .player-avatar-dialog:not([open]) {
+            display: none;
+        }
         .player-avatar-dialog-header {
             display: flex;
             flex: 0 0 auto;
@@ -2494,6 +2497,7 @@
     }
 
     function selectOnlinePlayerAvatar(path) {
+        if (document.getElementById('start-screen').hidden) return;
         if (path && !availableOnlinePlayerAvatars().some(avatar => avatar.src === path)) return;
         if (path) localStorage.setItem('online-player-avatar-v1', path);
         else localStorage.removeItem('online-player-avatar-v1');
@@ -2501,9 +2505,16 @@
         document.getElementById('player-avatar-dialog').close();
     }
 
+    window.closePlayerAvatarSelector = function () {
+        const dialog = document.getElementById('player-avatar-dialog');
+        if (dialog.open) dialog.close();
+    };
+
     window.openPlayerAvatarSelector = function () {
+        if (document.getElementById('start-screen').hidden) return;
         renderPlayerAvatarSelector();
-        document.getElementById('player-avatar-dialog').showModal();
+        const dialog = document.getElementById('player-avatar-dialog');
+        if (!dialog.open) dialog.showModal();
     };
     window.getSelectedOnlinePlayerAvatar = selectedOnlinePlayerAvatarPath;
 
@@ -4931,6 +4942,7 @@
 
     function startBlackjack() {
         if (gameStarted) return;
+        window.closePlayerAvatarSelector();
         gameStarted = true;
         document.getElementById('blackjack-admin-access').hidden = false;
         document.getElementById('blackjack-admin-panel').hidden = true;
@@ -6346,6 +6358,7 @@
 
     function startSolitaire() {
         if (gameStarted) return;
+        window.closePlayerAvatarSelector();
         gameStarted = true;
         document.body.classList.remove('poker-mode');
         document.body.classList.remove('blackjack-mode');
@@ -6361,6 +6374,7 @@
 
     function startPoker() {
         if (gameStarted) return;
+        window.closePlayerAvatarSelector();
         gameStarted = true;
         localPokerRoom = null;
         document.getElementById('start-screen').hidden = true;
@@ -6391,6 +6405,7 @@
     }
 
     function returnToStartScreen() {
+        window.closePlayerAvatarSelector();
         if (onlinePokerRoom) leavePokerRoom();
         if (blackjackOnlineRoom) leaveBlackjackRoom();
         if (window.leavePigTailRoom) leavePigTailRoom();

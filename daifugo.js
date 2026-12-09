@@ -713,6 +713,7 @@
     }
 
     function startDaifugo() {
+        window.closePlayerAvatarSelector?.();
         beginScreen();
         document.body.classList.remove('poker-mode', 'blackjack-mode', 'pigtail-mode');
         document.body.classList.add('daifugo-mode');
