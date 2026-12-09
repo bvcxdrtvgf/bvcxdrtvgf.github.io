@@ -2372,11 +2372,20 @@
         name: fileName.replace(/\.png$/i, '').normalize('NFC'),
         src: `img/アイコン/${fileName.normalize('NFD')}`
     }));
-    const completionRewardAvatar = {
-        name: 'エレナ',
-        src: 'img/アイコン/ｼｼﾞｬﾆﾑ.png'
-    };
-    const allOnlinePlayerAvatarOptions = [...onlinePlayerAvatarOptions, completionRewardAvatar];
+    const completionRewardAvatars = [
+        {
+            name: 'エレナ',
+            src: 'img/アイコン/ｼｼﾞｬﾆﾑ.png'
+        },
+        {
+            name: 'sans pルート',
+            src: 'img/アイコン/sans pルート.png'
+        }
+    ];
+    const allOnlinePlayerAvatarOptions = [
+        ...onlinePlayerAvatarOptions,
+        ...completionRewardAvatars
+    ];
 
     function hasUnlockedAllAchievements() {
         const daifugoDefinitions = window.getDaifugoAdminAchievements?.();
