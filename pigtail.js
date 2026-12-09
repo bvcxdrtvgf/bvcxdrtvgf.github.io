@@ -242,6 +242,7 @@
         document.getElementById('pigtail-game').hidden = !room;
         if (!room || !data) return;
 
+        const directoryNotice = room.directoryWarning ? ` ${room.directoryWarning}` : '';
         const players = data.players || {};
         const order = data.playerOrder || [];
         const container = document.getElementById('pigtail-players');
@@ -270,16 +271,29 @@
         const ringContainer = document.getElementById('pigtail-ring-cards');
         const table = document.getElementById('pigtail-table');
         ringContainer.replaceChildren();
-        const radius = table.clientWidth * 0.39;
+        const radius = table.clientWidth * 0.43;
+        const canChooseCard = data.status === 'playing'
+            && data.game?.turnUid === room.uid && !requestPending;
+        const cardWidth = Math.max(24, Math.min(36, table.clientWidth * 0.06));
         ringCards.forEach((card, index) => {
             const angle = (2 * Math.PI * index / ringLength) - Math.PI / 2;
-            const back = window.createCardDOM({ faceUp: false });
-            back.classList.add('pigtail-ring-card');
-            back.setAttribute('aria-hidden', 'true');
-            back.style.left = `${table.clientWidth / 2 + Math.cos(angle) * radius}px`;
-            back.style.top = `${table.clientHeight / 2 + Math.sin(angle) * radius}px`;
-            back.style.transform = `translate(-50%, -50%) rotate(${angle * 180 / Math.PI + 90}deg)`;
-            ringContainer.append(back);
+            const cardBack = window.createCardDOM({ faceUp: false });
+            const cardButton = document.createElement('button');
+            cardButton.type = 'button';
+            cardButton.className = 'card back pigtail-ring-card';
+            cardButton.disabled = !canChooseCard;
+            cardButton.setAttribute('aria-label', `円の${index + 1}枚目のカードをめくる`);
+            cardButton.title = `円の${index + 1}枚目をめくる`;
+            const slotWidth = ringLength > 1
+                ? 2 * radius * Math.sin(Math.PI / ringLength) - 2
+                : cardWidth;
+            cardButton.style.width = `${Math.max(12, Math.min(cardWidth, slotWidth))}px`;
+            cardButton.style.left = `${table.clientWidth / 2 + Math.cos(angle) * radius}px`;
+            cardButton.style.top = `${table.clientHeight / 2 + Math.sin(angle) * radius}px`;
+            cardButton.style.transform = `translate(-50%, -50%) rotate(${angle * 180 / Math.PI + 90}deg)`;
+            while (cardBack.firstChild) cardButton.append(cardBack.firstChild);
+            cardButton.addEventListener('click', () => window.flipPigTailCard(index));
+            ringContainer.append(cardButton);
         });
         document.getElementById('pigtail-ring-count').textContent = `残り${ringLength}枚`;
         const pile = document.getElementById('pigtail-pile');
@@ -297,10 +311,11 @@
         start.disabled = order.length < 2 || order.length > 6;
 
         if (data.status === 'waiting') {
-            setStatus(`参加者 ${order.length}/6人。ホストが開始を待っています。`);
+            setStatus(`参加者 ${order.length}/6人。ホストが開始を待っています。${directoryNotice}`);
         } else if (data.status === 'playing') {
-            setStatus(data.game?.lastAction
-                || `${players[data.game?.turnUid]?.name || 'プレイヤー'}の番です。`);
+            const message = data.game?.lastAction
+                || `${players[data.game?.turnUid]?.name || 'プレイヤー'}の番です。`;
+            setStatus(`${message}${directoryNotice}`);
             scheduleCpuTurn();
         } else if (data.status === 'finished') {
             clearTimeout(cpuTimer);
@@ -316,13 +331,15 @@
         }
     }
 
-    function advanceTurn(current, uid) {
+    function advanceTurn(current, uid, cardIndex = 0) {
         if (!current || current.status !== 'playing' || current.game?.turnUid !== uid) return null;
         const game = current.game;
         const ring = [...(game.ring || [])];
-        if (!ring.length) return null;
+        if (!ring.length || !Number.isInteger(cardIndex) || cardIndex < 0 || cardIndex >= ring.length) {
+            return null;
+        }
         const pile = [...(game.pile || [])];
-        const card = ring.shift();
+        const [card] = ring.splice(cardIndex, 1);
         const previous = pile[pile.length - 1];
         pile.push(card);
         const players = { ...(current.players || {}) };
@@ -386,12 +403,22 @@
             render(room.public);
         });
         room.publicRef.child(`players/${room.uid}/connected`).onDisconnect().set(false);
-        setStatus(room.isHost ? '部屋を作成しました。参加者を待っています。' : '部屋に参加しました。');
+        const status = room.isHost ? '部屋を作成しました。参加者を待っています。' : '部屋に参加しました。';
+        const notice = room.directoryWarning ? ` ${room.directoryWarning}` : '';
+        setStatus(`${status}${notice}`);
     }
 
     function roomDirectoryError(error) {
         console.error('豚の尻尾部屋一覧の取得に失敗しました。', error);
         setStatus('部屋一覧を取得できません。Firebaseルールを最新版にしてから再読み込みしてください。');
+    }
+
+    function firebaseErrorMessage(error, action) {
+        const code = String(error?.code || error?.message || '');
+        if (/permission_denied/i.test(code)) {
+            return 'Firebaseの権限が拒否しました。Realtime Databaseに最新版のdatabase.rules.jsonを設定して「公開」してください。';
+        }
+        return error?.message || `豚の尻尾の${action}に失敗しました。`;
     }
 
     function renderDirectory(snapshot) {
@@ -613,19 +640,29 @@
             }, undefined, false);
             if (!result.committed) throw new Error('部屋が満員か、募集を終了しています。');
             const directory = database().ref(`pigtailRoomDirectory/${roomId}`);
-            await directory.child('playerCount').set(
-                Object.keys(result.snapshot.val().players || {}).length);
+            let directoryWarning = '';
+            try {
+                await directory.child('playerCount').set(
+                    Object.keys(result.snapshot.val().players || {}).length);
+            } catch (error) {
+                console.error('豚の尻尾部屋一覧の参加人数を更新できませんでした。', error);
+                const detail = /permission_denied/i.test(String(error?.code || error?.message || ''))
+                    ? 'Firebaseルールを最新版に更新してください。'
+                    : error?.message || 'Firebaseの接続を確認してください。';
+                directoryWarning = `（部屋には参加しましたが、一覧の人数表示を更新できませんでした。${detail}）`;
+            }
             attach({
                 id: roomId,
                 roomRef: database().ref(`pigtailRooms/${roomId}`),
                 directoryRef: directory,
                 uid: user.uid,
                 isHost: previous.hostUid === user.uid,
-                name: playerName
+                name: playerName,
+                directoryWarning
             });
         } catch (error) {
             console.error('豚の尻尾部屋への参加に失敗しました。', error);
-            setStatus(error.message || '部屋参加に失敗しました。');
+            setStatus(firebaseErrorMessage(error, '部屋参加'));
         } finally {
             requestPending = false;
             refreshPigTailRoomDirectory();
@@ -656,18 +693,22 @@
         }
     };
 
-    window.flipPigTailCard = async function () {
+    window.flipPigTailCard = async function (cardIndex = 0) {
         if (!room || requestPending || room.public?.status !== 'playing') return;
+        if (!Number.isInteger(cardIndex) || cardIndex < 0
+            || cardIndex >= (room.public.game?.ring || []).length) return;
         if (room.isCpuGame) {
-            const next = advanceTurn(room.public, room.uid);
+            const next = advanceTurn(room.public, room.uid, cardIndex);
             if (!next) return;
             room.public = next;
             render(room.public);
             return;
         }
         requestPending = true;
+        render(room.public);
         try {
-            await room.publicRef.transaction(current => advanceTurn(current, room.uid), undefined, false);
+            await room.publicRef.transaction(
+                current => advanceTurn(current, room.uid, cardIndex), undefined, false);
         } catch (error) {
             console.error('豚の尻尾カードめくりに失敗しました。', error);
             setStatus(error.message || 'カードをめくれませんでした。');

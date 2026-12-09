@@ -109,7 +109,21 @@
             height: clamp(34px, 8.5vw, 50px);
             padding: 0;
             border-radius: 5px;
-            pointer-events: none;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        .pigtail-ring-card:disabled {
+            cursor: default;
+            opacity: 0.9;
+        }
+        .pigtail-ring-card:focus-visible {
+            z-index: 1;
+            outline: 3px solid #ffe082;
+            outline-offset: 2px;
+        }
+        .pigtail-ring-card:not(:disabled):hover {
+            z-index: 1;
+            filter: brightness(1.25);
         }
         .pigtail-center {
             position: absolute;
@@ -1417,6 +1431,7 @@
             height: clamp(34px, 8.5vw, 50px);
             padding: 0;
             box-sizing: border-box;
+            border-radius: 5px;
         }
         .pigtail-ring-card.card.back .back-mark {
             font-size: clamp(7px, 1.5vw, 9px);
@@ -1589,7 +1604,7 @@
         <p id="pigtail-rule-display"></p>
         <div class="pigtail-board">
             <div id="pigtail-table" class="pigtail-table" aria-label="残りのカードと中央の場札">
-                <div id="pigtail-ring-cards" aria-hidden="true"></div>
+                <div id="pigtail-ring-cards" role="group" aria-label="円形のカードからめくるカードを選択"></div>
                 <div class="pigtail-center">
                     <div id="pigtail-pile" aria-label="中央の場札"></div>
                     <span id="pigtail-ring-count" class="pigtail-ring-count">残り52枚</span>
