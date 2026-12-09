@@ -610,6 +610,93 @@
             left: 12px;
             z-index: 1001;
         }
+        .player-avatar-select-button {
+            position: fixed;
+            right: 12px;
+            bottom: 12px;
+            z-index: 1002;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px 6px 6px;
+        }
+        .player-avatar-preview,
+        .player-avatar-current {
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+            border: 2px solid rgba(255,255,255,0.8);
+            border-radius: 6px;
+            background: #17620b;
+            color: white;
+            font-weight: bold;
+        }
+        .player-avatar-preview {
+            width: 48px;
+            height: 60px;
+        }
+        .player-avatar-current {
+            position: fixed;
+            right: 12px;
+            bottom: 12px;
+            z-index: 1001;
+            width: 58px;
+            height: 72px;
+            pointer-events: none;
+        }
+        #start-screen:not([hidden]) ~ #player-avatar-current {
+            display: none;
+        }
+        #player-avatar-current[hidden] {
+            display: none;
+        }
+        .player-avatar-preview img,
+        .player-avatar-current img,
+        .player-avatar-option img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .player-avatar-dialog {
+            width: min(560px, calc(100% - 32px));
+            max-height: min(80vh, 640px);
+            padding: 18px;
+            border: 1px solid rgba(255,255,255,0.7);
+            border-radius: 10px;
+            background: #17620b;
+            color: white;
+        }
+        .player-avatar-dialog::backdrop {
+            background: rgba(0,0,0,0.65);
+        }
+        .player-avatar-options {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            margin: 14px 0;
+        }
+        .player-avatar-option {
+            display: grid;
+            justify-items: center;
+            gap: 6px;
+            padding: 8px;
+        }
+        .player-avatar-option[aria-pressed="true"] {
+            outline: 2px solid #ffe082;
+        }
+        .player-avatar-option img,
+        .player-avatar-option-placeholder {
+            width: 72px;
+            height: 90px;
+            border-radius: 5px;
+            object-fit: contain;
+            background: rgba(0,0,0,0.18);
+        }
+        .player-avatar-option-placeholder {
+            display: grid;
+            place-items: center;
+            background: rgba(255,255,255,0.16);
+        }
         .shared-hidden-achievement-dialog {
             width: min(520px, calc(100% - 32px));
             max-height: min(80vh, 620px);
@@ -1054,6 +1141,43 @@
             margin-top: 4px;
             font-size: 13px;
         }
+        .online-player-identity {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+        .online-player-avatar {
+            position: relative;
+            display: grid;
+            flex: 0 0 42px;
+            place-items: center;
+            width: 42px;
+            height: 54px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.65);
+            border-radius: 5px;
+            background: rgba(0,0,0,0.24);
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .online-player-avatar-fallback {
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .online-player-avatar img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+        .online-player-display-name {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
         .online-match-status {
             min-height: 20px;
             margin: 10px 0 0;
@@ -1346,6 +1470,11 @@
                 <span>2〜6人・オンライン順番制対戦</span>
             </button>
         </div>
+        <button id="player-avatar-select-button" class="player-avatar-select-button" type="button"
+            onclick="openPlayerAvatarSelector()">
+            <span id="player-avatar-select-preview" class="player-avatar-preview" aria-hidden="true"></span>
+            <span>表示画像を選択</span>
+        </button>
     </div>
 </main>
 
@@ -1545,6 +1674,16 @@
 
 <button id="shared-hidden-achievement-button" class="shared-hidden-achievement-button" type="button"
     onclick="openSharedHiddenAchievements()" aria-label="隠し実績">？？？</button>
+<div id="player-avatar-current" class="player-avatar-current" aria-label="選択中のプレイヤー画像" hidden>
+    <span id="player-avatar-current-fallback">画像</span>
+    <img id="player-avatar-current-image" alt="" hidden>
+</div>
+<dialog id="player-avatar-dialog" class="player-avatar-dialog" aria-labelledby="player-avatar-title">
+    <h2 id="player-avatar-title">表示する画像を選択</h2>
+    <p id="player-avatar-empty">表示するアイコンを選んでください。</p>
+    <div id="player-avatar-options" class="player-avatar-options"></div>
+    <form method="dialog"><button type="submit">閉じる</button></form>
+</dialog>
 <dialog id="shared-hidden-achievement-dialog" class="shared-hidden-achievement-dialog"
     aria-labelledby="shared-hidden-achievement-title">
     <h2 id="shared-hidden-achievement-title">隠し実績</h2>
@@ -2088,7 +2227,8 @@
     const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
     const sharedHiddenAchievementDefinitions = [
         { id: 'bad-time', title: 'BAD TIME' },
-        { id: 'made-in-heaven', title: 'メイドインヘブン' }
+        { id: 'made-in-heaven', title: 'メイドインヘブン' },
+        { id: 'market-owner', title: 'ｼｼﾞｬﾆﾑ' }
     ];
     const madeInHeavenSequence = [
         'らせん階段', 'カブト虫', '廃墟の街', 'イチジクのタルト', 'カブト虫',
@@ -2153,6 +2293,186 @@
         appendPlayerAchievementBadge(parent, sharedHiddenAchievementTitle(id));
     }
 
+    const onlinePlayerAvatarFiles = [
+        'アメリア.png', 'アヤ.png', 'アリス.png', 'アレット.png', 'イフリート.png',
+        'イード.png', 'ヴィヴィ.png', 'ウイ.png', 'エシュール.png', 'エスピー.png',
+        'エピカ.png', 'エルフィン.png', 'ガヴィア.png', 'カレン.png', 'カンナ.png',
+        'ギデオン.png', 'キャロット.png', 'キュウイ.png', 'グウィン.png', 'クロエ.png',
+        'コミー.png', 'コミー（水着）.png', 'サリー.png', 'ジェイド.png', 'ジュビー.png',
+        'ジョアン.png', 'シェイディ.png', 'シェルム.png', 'シオン・ザ・DB.png', 'シスト.png',
+        'シュパン.png', 'シルフィール.png', 'シーラ.png', 'スノキー.png',
+        'スピッキー(メイド).png', 'スピッキー.png', 'セリーネ.png', 'ダーヤ.png',
+        'タイダー.png', 'チョッピー.png', 'ディアナ.png', 'ティグ.png', 'ナイア.png',
+        'ネル.png', 'バター.png', 'バリエ.png', 'バロン.png', 'パトラ.png',
+        'ビッグウッド.png', 'ピコラ.png', 'ピラ.png', 'ヒルデ.png', 'ブランセ.png',
+        'フェスタ.png', 'フリックル.png', 'ベニー.png', 'ベリータ.png', 'ベル.png',
+        'ベルベット.png', 'ヘイリー.png', 'ポラン.png', 'ポーシャー.png',
+        'マエストロmk2.png', 'マヨ.png', 'マリー.png', 'マーゴ.png', 'ミンス.png',
+        'メゾン.png', 'メロナ.png', 'モモ.png', 'ユミミ.png', 'ヨミ.png', 'リオン.png',
+        'リスティ.png', 'リッツ.png', 'リニュア.png', 'リム.png', 'ルポ.png', 'ルード.png',
+        'レイジー.png', 'レヴィ.png', 'レーテー.png', 'ロレット.png', 'ローネ.png'
+    ];
+    const onlinePlayerAvatarOptions = onlinePlayerAvatarFiles.map(fileName => ({
+        name: fileName.replace(/\.png$/i, '').normalize('NFC'),
+        src: `img/アイコン/${fileName.normalize('NFD')}`
+    }));
+    const completionRewardAvatar = {
+        name: 'ｼｼﾞｬﾆﾑ',
+        src: 'img/アイコン/ｼｼﾞｬﾆﾑ.png'
+    };
+
+    function hasUnlockedAllAchievements() {
+        const daifugoDefinitions = window.getDaifugoAdminAchievements?.();
+        const pigtailDefinitions = window.getPigTailAdminAchievements?.();
+        if (!daifugoDefinitions || !pigtailDefinitions) return false;
+        const allGameAchievements = [
+            [achievementDefinitions, unlockedAchievements],
+            [pokerAchievements, new Set(loadPokerAchievementProfile().unlocked)],
+            [blackjackAchievementDefinitions, unlockedBlackjackAchievements],
+            [daifugoDefinitions, new Set(
+                daifugoDefinitions.filter(achievement =>
+                    window.isDaifugoAchievementUnlocked?.(achievement.id))
+                    .map(achievement => achievement.id)
+            )],
+            [pigtailDefinitions, new Set(
+                pigtailDefinitions.filter(achievement =>
+                    window.isPigTailAchievementUnlocked?.(achievement.id))
+                    .map(achievement => achievement.id)
+            )],
+            [sharedHiddenAchievementDefinitions, sharedHiddenAchievements]
+        ];
+        return allGameAchievements.every(([definitions, unlocked]) =>
+            definitions.every(achievement => unlocked.has(achievement.id)));
+    }
+
+    function availableOnlinePlayerAvatars() {
+        return hasUnlockedAllAchievements()
+            ? [...onlinePlayerAvatarOptions, completionRewardAvatar]
+            : onlinePlayerAvatarOptions;
+    }
+
+    function selectedOnlinePlayerAvatarPath() {
+        const path = localStorage.getItem('online-player-avatar-v1') || '';
+        return availableOnlinePlayerAvatars().some(avatar => avatar.src === path) ? path : '';
+    }
+
+    function renderAvatarPreview(container, avatar, placeholder) {
+        container.replaceChildren();
+        if (!avatar) {
+            container.textContent = placeholder;
+            return;
+        }
+        const image = document.createElement('img');
+        image.src = avatar.src;
+        image.alt = '';
+        image.addEventListener('error', () => {
+            image.remove();
+            container.textContent = placeholder;
+        }, { once: true });
+        container.append(image);
+    }
+
+    function renderPlayerAvatarSelector() {
+        const selectedPath = selectedOnlinePlayerAvatarPath();
+        const avatarOptions = availableOnlinePlayerAvatars();
+        const selectedAvatar = avatarOptions.find(avatar => avatar.src === selectedPath);
+        renderAvatarPreview(
+            document.getElementById('player-avatar-select-preview'),
+            selectedAvatar,
+            '画像'
+        );
+        const currentAvatar = document.getElementById('player-avatar-current');
+        const currentImage = document.getElementById('player-avatar-current-image');
+        const currentFallback = document.getElementById('player-avatar-current-fallback');
+        currentFallback.hidden = Boolean(selectedAvatar);
+        currentFallback.textContent = '画像';
+        currentImage.hidden = !selectedAvatar;
+        if (selectedAvatar) {
+            currentImage.src = selectedAvatar.src;
+            currentImage.onerror = () => {
+                currentImage.hidden = true;
+                currentFallback.hidden = false;
+            };
+        } else {
+            currentImage.removeAttribute('src');
+        }
+        currentAvatar.hidden = false;
+
+        const options = document.getElementById('player-avatar-options');
+        const empty = document.getElementById('player-avatar-empty');
+        options.replaceChildren();
+        empty.hidden = avatarOptions.length > 0;
+
+        const clearButton = document.createElement('button');
+        clearButton.type = 'button';
+        clearButton.className = 'player-avatar-option';
+        clearButton.setAttribute('aria-pressed', String(!selectedPath));
+        const clearPreview = document.createElement('span');
+        clearPreview.className = 'player-avatar-option-placeholder';
+        clearPreview.textContent = 'なし';
+        clearButton.append(clearPreview, document.createTextNode('表示しない'));
+        clearButton.addEventListener('click', () => selectOnlinePlayerAvatar(''));
+        options.append(clearButton);
+
+        avatarOptions.forEach(avatar => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'player-avatar-option';
+            button.setAttribute('aria-pressed', String(selectedPath === avatar.src));
+            const image = document.createElement('img');
+            image.src = avatar.src;
+            image.alt = '';
+            const label = document.createElement('span');
+            label.textContent = avatar.name;
+            button.append(image, label);
+            button.addEventListener('click', () => selectOnlinePlayerAvatar(avatar.src));
+            options.append(button);
+        });
+    }
+
+    function selectOnlinePlayerAvatar(path) {
+        if (path && !availableOnlinePlayerAvatars().some(avatar => avatar.src === path)) return;
+        if (path) localStorage.setItem('online-player-avatar-v1', path);
+        else localStorage.removeItem('online-player-avatar-v1');
+        renderPlayerAvatarSelector();
+        document.getElementById('player-avatar-dialog').close();
+    }
+
+    window.openPlayerAvatarSelector = function () {
+        renderPlayerAvatarSelector();
+        document.getElementById('player-avatar-dialog').showModal();
+    };
+    window.getSelectedOnlinePlayerAvatar = selectedOnlinePlayerAvatarPath;
+
+    function createOnlinePlayerIdentity(name, avatarPath = '') {
+        const displayName = String(name || 'プレイヤー');
+        const identity = document.createElement('div');
+        identity.className = 'online-player-identity';
+        const avatar = document.createElement('div');
+        avatar.className = 'online-player-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        const fallback = document.createElement('div');
+        fallback.className = 'online-player-avatar-fallback';
+        fallback.textContent = [...displayName.trim()].slice(0, 2).join('').toLocaleUpperCase('ja-JP') || '？';
+        avatar.append(fallback);
+        const selectedAvatar = availableOnlinePlayerAvatars().find(option => option.src === avatarPath);
+        if (selectedAvatar) {
+            const image = document.createElement('img');
+            image.src = selectedAvatar.src;
+            image.alt = '';
+            image.loading = 'lazy';
+            image.addEventListener('error', () => image.remove(), { once: true });
+            avatar.append(image);
+        }
+        const nameElement = document.createElement('strong');
+        nameElement.className = 'online-player-display-name';
+        nameElement.textContent = displayName;
+        identity.append(avatar, nameElement);
+        return { element: identity, name: nameElement };
+    }
+
+    window.createOnlinePlayerIdentity = createOnlinePlayerIdentity;
+
     async function selectSharedHiddenAchievement(id) {
         if (id && !sharedHiddenAchievements.has(id)) return;
         selectedSharedHiddenAchievement = id;
@@ -2211,6 +2531,7 @@
         sharedHiddenAchievements.add(id);
         localStorage.setItem('shared-hidden-achievements', JSON.stringify([...sharedHiddenAchievements]));
         renderSharedHiddenAchievements();
+        renderPlayerAvatarSelector();
         return true;
     }
 
@@ -2223,6 +2544,8 @@
 
         if (value.toLocaleLowerCase() === 'sans the skeleton') {
             unlockSharedHiddenAchievement('bad-time');
+        } else if (value === '시장님') {
+            unlockSharedHiddenAchievement('market-owner');
         } else if (!sharedHiddenAchievements.has('made-in-heaven')) {
             if (value === madeInHeavenSequence[madeInHeavenProgress]) {
                 madeInHeavenProgress++;
@@ -2443,6 +2766,7 @@
         || !unlockedAchievements.has(selectedSolitaireAchievement)) {
         selectedSolitaireAchievement = '';
     }
+    document.addEventListener('DOMContentLoaded', renderPlayerAvatarSelector, { once: true });
 
     let personalRecords = loadPersonalRecords();
 
@@ -3741,18 +4065,17 @@
             if (!player || !player.name) return;
             const item = document.createElement('li');
             item.className = 'online-match-player';
-            const name = document.createElement('strong');
-            name.textContent = player.name;
+            const identity = createOnlinePlayerIdentity(player.name, player.avatar);
             const achievementTitle = achievementDefinitions.find(
                 achievement => achievement.id === player.achievement
             )?.title;
-            appendPlayerAchievementBadge(name, achievementTitle);
-            appendSharedHiddenAchievementBadge(name, player.hiddenAchievement);
+            appendPlayerAchievementBadge(identity.name, achievementTitle);
+            appendSharedHiddenAchievementBadge(identity.name, player.hiddenAchievement);
             const record = document.createElement('span');
             const victories = Number.isFinite(Number(player.victoryCount)) ? Number(player.victoryCount) : 0;
             const clears = Number.isFinite(Number(player.totalWins)) ? Number(player.totalWins) : 0;
             record.textContent = `勝利数: ${victories} / クリア数: ${clears}`;
-            item.append(name, record);
+            item.append(identity.element, record);
             players.append(item);
         });
         players.hidden = players.childElementCount === 0;
@@ -3808,6 +4131,7 @@
                         difficulty: document.getElementById('difficulty').value,
                         host: {
                             uid: user.uid, name, victoryCount, totalWins,
+                            avatar: window.getSelectedOnlinePlayerAvatar(),
                             achievement: selectedSolitaireAchievement || null,
                             hiddenAchievement: selectedSharedHiddenAchievement || null
                         },
@@ -3872,6 +4196,7 @@
                 if (!room || room.status !== 'waiting' || room.guest || room.host.uid === user.uid) return;
                 room.guest = {
                     uid: user.uid, name, victoryCount, totalWins,
+                    avatar: window.getSelectedOnlinePlayerAvatar(),
                     achievement: selectedSolitaireAchievement || null,
                     hiddenAchievement: selectedSharedHiddenAchievement || null
                 };
@@ -5130,7 +5455,8 @@
             button.type = 'button';
             button.disabled = blackjackOnlineRequestPending;
             button.addEventListener('click', () => joinBlackjackRoom(room.id));
-            button.append(document.createTextNode(`${room.hostName || 'プレイヤー'} の部屋`));
+            const host = createOnlinePlayerIdentity(`${room.hostName || 'プレイヤー'} の部屋`, room.hostAvatar);
+            button.append(host.element);
             const detail = document.createElement('span');
             detail.textContent = `${room.playerCount}/9人・参加者募集中`;
             button.append(detail);
@@ -5191,6 +5517,7 @@
     function newBlackjackOnlinePlayer(name) {
         return {
             name,
+            avatar: window.getSelectedOnlinePlayerAvatar(),
             achievement: selectedBlackjackAchievement || null,
             hiddenAchievement: selectedSharedHiddenAchievement || null,
             chips: 200,
@@ -5220,6 +5547,7 @@
                 status: 'waiting',
                 hostUid: user.uid,
                 hostName: name,
+                hostAvatar: window.getSelectedOnlinePlayerAvatar(),
                 createdAt: firebase.database.ServerValue.TIMESTAMP,
                 players: { [user.uid]: newBlackjackOnlinePlayer(name) },
                 playerOrder: [user.uid],
@@ -5233,6 +5561,7 @@
                 await directoryRef.set({
                     hostUid: user.uid,
                     hostName: name,
+                    hostAvatar: window.getSelectedOnlinePlayerAvatar(),
                     status: 'waiting',
                     createdAt: firebase.database.ServerValue.TIMESTAMP,
                     playerCount: 1
@@ -5290,6 +5619,7 @@
                             ...players[user.uid],
                             connected: true,
                             name,
+                            avatar: window.getSelectedOnlinePlayerAvatar(),
                             achievement: selectedBlackjackAchievement || null,
                             hiddenAchievement: selectedSharedHiddenAchievement || null
                         };
@@ -5877,13 +6207,15 @@
             if (!player) return;
             const item = document.createElement('li');
             item.className = 'blackjack-online-player';
-            const title = document.createElement('strong');
-            title.textContent = `${player.rank ? `${player.rank}位 · ` : ''}${player.name}${uid === room.uid ? '（あなた）' : ''}`;
+            const identity = createOnlinePlayerIdentity(
+                `${player.rank ? `${player.rank}位 · ` : ''}${player.name}${uid === room.uid ? '（あなた）' : ''}`,
+                player.avatar
+            );
             const achievementTitle = blackjackAchievementDefinitions.find(
                 achievement => achievement.id === player.achievement
             )?.title;
-            appendPlayerAchievementBadge(title, achievementTitle);
-            appendSharedHiddenAchievementBadge(title, player.hiddenAchievement);
+            appendPlayerAchievementBadge(identity.name, achievementTitle);
+            appendSharedHiddenAchievementBadge(identity.name, player.hiddenAchievement);
             const details = document.createElement('p');
             const wins = Number.isSafeInteger(player.wins) && player.wins >= 0 ? player.wins : 0;
             const chips = Math.max(0, Number(player.chips) || 0);
@@ -5901,7 +6233,7 @@
                 const card = deserializeBlackjackOnlineCard(cardData);
                 if (card) cards.append(createCardDOM(card, undefined, false, 'card-reveal'));
             });
-            item.append(title, details, cards);
+            item.append(identity.element, details, cards);
             playersList.append(item);
         });
         const dealer = document.getElementById('blackjack-online-dealer-cards');
@@ -6045,6 +6377,7 @@
         const players = {
             [humanUid]: {
                 name,
+                avatar: window.getSelectedOnlinePlayerAvatar(),
                 chips: 200,
                 wins: pokerAdminDisplayWins,
                 achievement: selectedAchievement,
@@ -6375,7 +6708,8 @@
             button.type = 'button';
             button.disabled = onlineRequestPending;
             button.addEventListener('click', () => joinPokerRoom(room.id));
-            button.append(document.createTextNode(`${room.hostName || 'プレイヤー'} の部屋`));
+            const host = createOnlinePlayerIdentity(`${room.hostName || 'プレイヤー'} の部屋`, room.hostAvatar);
+            button.append(host.element);
             const detail = document.createElement('span');
             detail.textContent = `${room.playerCount}/9人・参加者募集中`;
             button.append(detail);
@@ -6585,6 +6919,7 @@
                 createdAt: firebase.database.ServerValue.TIMESTAMP,
                 players: { [user.uid]: {
                     name,
+                    avatar: window.getSelectedOnlinePlayerAvatar(),
                     chips: 200,
                     wins: 0,
                     achievement: loadPokerAchievementProfile().selected,
@@ -6599,6 +6934,7 @@
             const directory = {
                 hostUid: user.uid,
                 hostName: name,
+                hostAvatar: window.getSelectedOnlinePlayerAvatar(),
                 status: 'waiting',
                 createdAt: firebase.database.ServerValue.TIMESTAMP,
                 playerCount: 1
@@ -6668,6 +7004,7 @@
                             ...players[user.uid],
                             connected: true,
                             name,
+                            avatar: window.getSelectedOnlinePlayerAvatar(),
                             achievement: loadPokerAchievementProfile().selected,
                             hiddenAchievement: selectedSharedHiddenAchievement || null
                         };
@@ -6684,6 +7021,7 @@
                     }
                     players[user.uid] = {
                         name,
+                        avatar: window.getSelectedOnlinePlayerAvatar(),
                         chips: 200,
                         wins: 0,
                         achievement: loadPokerAchievementProfile().selected,
@@ -7073,21 +7411,25 @@
             element.className = 'poker-player';
             if (game?.turnUid === uid) element.classList.add('current-turn');
             if (player.folded) element.classList.add('folded');
-            const name = document.createElement('strong');
-            name.textContent = `${player.name}${uid === room.uid ? '（あなた）' : ''}${uid === game?.dealerUid ? ' · D' : ''}`;
-            appendPokerAchievementBadge(name, player.achievement);
-            appendSharedHiddenAchievementBadge(name, player.hiddenAchievement);
+            const identity = createOnlinePlayerIdentity(
+                `${player.name}${uid === room.uid ? '（あなた）' : ''}${uid === game?.dealerUid ? ' · D' : ''}`,
+                player.avatar
+            );
+            appendPokerAchievementBadge(identity.name, player.achievement);
+            appendSharedHiddenAchievementBadge(identity.name, player.hiddenAchievement);
             const detail = document.createElement('div');
             detail.textContent = `${player.chips} チップ · ベット ${player.bet || 0} · 勝利 ${player.wins || 0}${player.allIn ? ' · オールイン' : ''}${player.connected === false ? ' · 退出' : ''}`;
-            element.append(name, detail);
+            element.append(identity.element, detail);
             playerElement.append(element);
             if (isOnlineRoom) {
                 const rosterItem = document.createElement('li');
-                rosterItem.append(document.createTextNode(
-                    `${player.name}: ${player.wins || 0}勝${player.connected === false ? '（退出）' : ''}`
-                ));
-                appendPokerAchievementBadge(rosterItem, player.achievement);
-                appendSharedHiddenAchievementBadge(rosterItem, player.hiddenAchievement);
+                const rosterIdentity = createOnlinePlayerIdentity(
+                    `${player.name}: ${player.wins || 0}勝${player.connected === false ? '（退出）' : ''}`,
+                    player.avatar
+                );
+                appendPokerAchievementBadge(rosterIdentity.name, player.achievement);
+                appendSharedHiddenAchievementBadge(rosterIdentity.name, player.hiddenAchievement);
+                rosterItem.append(rosterIdentity.element);
                 rosterList.append(rosterItem);
             }
         });

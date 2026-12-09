@@ -550,16 +550,18 @@
             const count = room.status === 'playing'
                 ? ` · 手札 ${player.handCount ?? player.hand?.length ?? 0}枚` : '';
             const connection = player.connected === false ? ' · 切断中' : '';
-            const identity = document.createElement('span');
-            identity.textContent = `${index + 1}. ${player.name}${playerUid === uid ? '（あなた）' : ''}`;
+            const identity = window.createOnlinePlayerIdentity(
+                `${index + 1}. ${player.name}${playerUid === uid ? '（あなた）' : ''}`,
+                player.avatar
+            );
             const hiddenAchievementTitle = window.getSharedHiddenAchievementTitle?.(player.hiddenAchievement);
             if (hiddenAchievementTitle) {
                 const hiddenBadge = document.createElement('span');
                 hiddenBadge.className = 'poker-achievement-badge';
                 hiddenBadge.textContent = hiddenAchievementTitle;
-                identity.append(hiddenBadge);
+                identity.name.append(hiddenBadge);
             }
-            item.append(identity);
+            item.append(identity.element);
             const stats = document.createElement('div');
             stats.textContent = `勝利数: ${Number.isSafeInteger(player.wins) && player.wins >= 0 ? player.wins : 0}${rank}${count}${connection}`;
             item.append(stats);
@@ -725,7 +727,15 @@
         state.name = playerName();
         state.selected.clear();
         const players = {
-            human: { uid: 'human', name: state.name, connected: true, isCpu: false, hand: [], rank: null },
+            human: {
+                uid: 'human',
+                name: state.name,
+                avatar: window.getSelectedOnlinePlayerAvatar?.() || '',
+                connected: true,
+                isCpu: false,
+                hand: [],
+                rank: null
+            },
             cpu1: { uid: 'cpu1', name: 'CPU 1', connected: true, isCpu: true, hand: [], rank: null },
             cpu2: { uid: 'cpu2', name: 'CPU 2', connected: true, isCpu: true, hand: [], rank: null },
             cpu3: { uid: 'cpu3', name: 'CPU 3', connected: true, isCpu: true, hand: [], rank: null }
@@ -858,8 +868,19 @@
                     status: 'waiting',
                     hostUid: user.uid,
                     hostName: name,
+                    hostAvatar: window.getSelectedOnlinePlayerAvatar?.() || '',
                     players: {
-                        [user.uid]: { uid: user.uid, name, wins, achievement: achievement || null, hiddenAchievement: hiddenAchievement || null, connected: true, handCount: 0, rank: null }
+                        [user.uid]: {
+                            uid: user.uid,
+                            name,
+                            avatar: window.getSelectedOnlinePlayerAvatar?.() || '',
+                            wins,
+                            achievement: achievement || null,
+                            hiddenAchievement: hiddenAchievement || null,
+                            connected: true,
+                            handCount: 0,
+                            rank: null
+                        }
                     },
                     playerOrder: [user.uid],
                     previousChampionUid: null,
@@ -945,6 +966,7 @@
                     ...(latest.players?.[user.uid] || {}),
                     uid: user.uid,
                     name,
+                    avatar: window.getSelectedOnlinePlayerAvatar?.() || '',
                     wins,
                     achievement: achievement || null,
                     hiddenAchievement: hiddenAchievement || null,

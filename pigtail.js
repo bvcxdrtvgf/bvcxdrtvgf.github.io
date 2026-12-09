@@ -251,18 +251,17 @@
             if (!player) return;
             const element = document.createElement('div');
             element.className = `pigtail-player${data.game?.turnUid === uid && data.status === 'playing' ? ' active' : ''}`;
-            const playerName = document.createElement('strong');
-            playerName.textContent = player.name || 'プレイヤー';
+            const identity = window.createOnlinePlayerIdentity(player.name || 'プレイヤー', player.avatar);
             const achievement = achievements.find(item => item.id === player.achievement);
             if (achievement) {
                 const badge = document.createElement('span');
                 badge.className = 'poker-achievement-badge';
                 badge.textContent = achievement.title;
-                playerName.append(badge);
+                identity.name.append(badge);
             }
             const captured = Number.isSafeInteger(player.captured) && player.captured >= 0
                 ? player.captured : 0;
-            element.append(playerName, document.createElement('br'), document.createTextNode(`${captured}枚`));
+            element.append(identity.element, document.createElement('br'), document.createTextNode(`${captured}枚`));
             container.append(element);
         });
 
@@ -415,7 +414,10 @@
             const button = document.createElement('button');
             button.type = 'button';
             button.disabled = requestPending;
-            button.textContent = `${data.hostName || 'プレイヤー'}の部屋`;
+            const host = window.createOnlinePlayerIdentity(
+                `${data.hostName || 'プレイヤー'}の部屋`, data.hostAvatar
+            );
+            button.append(host.element);
             button.addEventListener('click', () => joinPigTailRoom(data.id));
             item.append(button, document.createTextNode(` ${data.playerCount}/6人・募集中`));
             list.append(item);
@@ -454,7 +456,13 @@
                 throw new Error('回収条件を選択してください。');
             }
             const players = {
-                human: { name: playerName, captured: 0, connected: true, achievement: selectedAchievement() || null }
+                human: {
+                    name: playerName,
+                    avatar: window.getSelectedOnlinePlayerAvatar?.() || '',
+                    captured: 0,
+                    connected: true,
+                    achievement: selectedAchievement() || null
+                }
             };
             const playerOrder = ['human'];
             for (let index = 1; index <= cpuCount; index++) {
@@ -532,10 +540,14 @@
                 captureRule,
                 hostUid: user.uid,
                 hostName: playerName,
+                hostAvatar: window.getSelectedOnlinePlayerAvatar?.() || '',
                 createdAt: firebase.database.ServerValue.TIMESTAMP,
                 players: {
                     [user.uid]: {
-                        name: playerName, captured: 0, connected: true,
+                        name: playerName,
+                        avatar: window.getSelectedOnlinePlayerAvatar?.() || '',
+                        captured: 0,
+                        connected: true,
                         achievement: selectedAchievement() || null
                     }
                 },
@@ -548,7 +560,10 @@
             const directory = database().ref(`pigtailRoomDirectory/${roomId}`);
             try {
                 await directory.set({
-                    hostUid: user.uid, hostName: playerName, status: 'waiting',
+                    hostUid: user.uid,
+                    hostName: playerName,
+                    hostAvatar: window.getSelectedOnlinePlayerAvatar?.() || '',
+                    status: 'waiting',
                     createdAt: firebase.database.ServerValue.TIMESTAMP, playerCount: 1
                 });
                 await directory.onDisconnect().remove();
@@ -583,7 +598,10 @@
                 const players = { ...(latest.players || {}) };
                 if (Object.keys(players).length >= 6) return;
                 players[user.uid] = {
-                    name: playerName, captured: 0, connected: true,
+                    name: playerName,
+                    avatar: window.getSelectedOnlinePlayerAvatar?.() || '',
+                    captured: 0,
+                    connected: true,
                     achievement: selectedAchievement() || null
                 };
                 return {
