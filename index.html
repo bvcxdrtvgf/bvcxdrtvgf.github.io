@@ -2373,9 +2373,10 @@
         src: `img/アイコン/${fileName.normalize('NFD')}`
     }));
     const completionRewardAvatar = {
-        name: 'ｼｼﾞｬﾆﾑ',
+        name: 'エレナ',
         src: 'img/アイコン/ｼｼﾞｬﾆﾑ.png'
     };
+    const allOnlinePlayerAvatarOptions = [...onlinePlayerAvatarOptions, completionRewardAvatar];
 
     function hasUnlockedAllAchievements() {
         const daifugoDefinitions = window.getDaifugoAdminAchievements?.();
@@ -2403,7 +2404,7 @@
 
     function availableOnlinePlayerAvatars() {
         return hasUnlockedAllAchievements()
-            ? [...onlinePlayerAvatarOptions, completionRewardAvatar]
+            ? allOnlinePlayerAvatarOptions
             : onlinePlayerAvatarOptions;
     }
 
@@ -2533,7 +2534,7 @@
         fallback.className = 'online-player-avatar-fallback';
         fallback.textContent = [...displayName.trim()].slice(0, 2).join('').toLocaleUpperCase('ja-JP') || '？';
         avatar.append(fallback);
-        const selectedAvatar = availableOnlinePlayerAvatars().find(option => option.src === avatarPath);
+        const selectedAvatar = allOnlinePlayerAvatarOptions.find(option => option.src === avatarPath);
         if (selectedAvatar) {
             const image = document.createElement('img');
             image.src = selectedAvatar.src;
